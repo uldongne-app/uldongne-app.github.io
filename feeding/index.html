@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </style>
 <div class="wrap">
   <header class="top">
-    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#FBE29A"/><path d="M8 22 24 9l16 13v3H8z" fill="#fff"/><rect x="19" y="24" width="10" height="16" rx="4" fill="#fff" stroke="#E9C55C" stroke-width="1.5"/><rect x="21" y="19" width="6" height="5" rx="2" fill="#F2C94C"/><path d="M19 30h10M19 34h10" stroke="#E9C55C" stroke-width="1.2"/></svg>
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4CC"/><stop offset="1" stop-color="#FBE08F"/></linearGradient></defs><rect width="512" height="512" rx="140" fill="url(#lg)"/><path d="M112 258 L256 142 L400 258" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><path d="M232 228 Q232 186 256 186 Q280 186 280 228 Z" fill="#F4C95D" stroke="#6B5426" stroke-width="12" stroke-linejoin="round"/><rect x="206" y="222" width="100" height="36" rx="12" fill="#F7D671" stroke="#6B5426" stroke-width="12"/><rect x="190" y="262" width="132" height="166" rx="40" fill="#fff" stroke="#6B5426" stroke-width="12"/><circle cx="234" cy="318" r="9" fill="#6B5426"/><circle cx="278" cy="318" r="9" fill="#6B5426"/><path d="M244 338 Q256 350 268 338" fill="none" stroke="#6B5426" stroke-width="8" stroke-linecap="round"/><ellipse cx="218" cy="340" rx="11" ry="7" fill="#F7B7A3"/><ellipse cx="294" cy="340" rx="11" ry="7" fill="#F7B7A3"/></svg>
     <div><h1 id="babyName">콩이 기록</h1><div class="d" id="today"></div></div>
     <span class="sync" id="syncBadge">연결 전</span>
   </header>
@@ -354,7 +354,7 @@ const live=()=>recs.filter(r=>!r.del);
 const running=()=>live().filter(r=>TIMED.includes(r.type)&&!r.end&&!r.noEnd);
 const lastOf=f=>live().filter(f).sort((a,b)=>b.start-a.start)[0];
 
-function night(){const h=new Date().getHours();document.body.classList.toggle('night',prefs.night==='on'||(prefs.night==='auto'&&(h>=21||h<7)))}
+function night(){const h=new Date().getHours();const n=prefs.night==='on'||(prefs.night==='auto'&&(h>=21||h<7));document.body.classList.toggle('night',n);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=n?'#14130F':'#FFFEF7'}
 function add(r,msg){r.id=uid();r.by=prefs.who;r.upd=now();recs.push(r);store();toast(msg,()=>{r.del=true;r.upd=now();store();render()});render()}
 function toast(msg,undo){$('#toastMsg').textContent=msg;lastUndo=undo;$('#undo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
 $('#undo').onclick=()=>{if(lastUndo)lastUndo();lastUndo=null;$('#toast').classList.remove('on')};
