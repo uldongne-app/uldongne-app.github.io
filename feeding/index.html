@@ -727,21 +727,20 @@ function alarmSheet(fail){
 6. 위쪽 <b>ⓘ</b>(또는 설정)에서 입력을 <b>텍스트</b>로 받게 켜 두고 <b>완료</b>를 눌러요.<br>
 7. 이 화면으로 돌아와 위 버튼을 눌러요. 처음엔 허용을 물으면 <b>허용</b>을 눌러요.</div></details>`;
   }else if(AND){
-    body=`<button class="go" id="alGo">시계 앱에서 ${esc(hm(a.t))} 알람 열기</button>
-<p class="help">시계 앱 알람 화면이 ${esc(hm(a.t))}로 채워져서 열려요.<br><b>저장</b>만 누르면 돼요.</p>`;
+    body=`<p class="help">갤럭시는 웹앱이 시계 앱을 직접 열 수 없어요.<br>아래 둘 중 편한 방법으로 맞춰 주세요.</p>
+<div class="alh"><b>말로 맞추기</b><div class="help">측면 버튼을 길게 누르거나 "하이 빅스비"라고 부른 뒤<br><b>"${esc(hm(a.t))} 알람 맞춰 줘"</b>라고 말해요.<br>또는 <b>"${esc(dur(left*MIN))} 타이머 맞춰 줘"</b>라고 말해요.</div></div>
+<div class="alh"><b>직접 맞추기</b><div class="help">시계 앱 → 알람 → <b>＋</b> → <b>${esc(hm(a.t))}</b> → 저장</div></div>`;
   }else body='';
   open(`<h3>폰 알람 맞추기</h3>
 <div class="almt">${esc(hm(a.t))}<small>${esc(why)}</small></div>
 ${fail?`<p class="help" style="color:#C0573E">시계 앱이 바로 열리지 않았어요.<br>시계 앱을 직접 열고 ${esc(hm(a.t))}로 알람을 맞춰 주세요.</p>`:''}
 ${body}
-<p class="help">안 되면 시계 앱에서 ${esc(hm(a.t))}로 직접 맞춰 주세요.<br>폰 알람은 앱이 꺼져 있어도, 무음 모드여도 울려요.</p>
+<p class="help">${AND?'':`안 되면 시계 앱에서 ${esc(hm(a.t))}로 직접 맞춰 주세요.<br>`}폰 알람은 앱이 꺼져 있어도, 무음 모드여도 울려요.</p>
 <button class="pill" data-close>닫기</button>`);
   $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;
     if(t.hasAttribute('data-close'))close();
     if(t.id==='alGo'){
-      if(IOS){location.href=`shortcuts://run-shortcut?name=${encodeURIComponent(SC_NAME)}&input=text&text=${left}`}
-      else{const d=new Date(a.t),fb=location.origin+location.pathname+'#alarmfail';
-        location.href=`intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${d.getHours()};i.android.intent.extra.alarm.MINUTES=${d.getMinutes()};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent('수유')};B.android.intent.extra.alarm.SKIP_UI=false;S.browser_fallback_url=${encodeURIComponent(fb)};end`}
+      if(IOS)location.href=`shortcuts://run-shortcut?name=${encodeURIComponent(SC_NAME)}&input=text&text=${left}`;
     }};
 }
 function route(){
