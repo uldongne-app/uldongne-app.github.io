@@ -225,7 +225,7 @@ textarea{padding:10px 12px;min-height:110px;font-size:13px}
     <div class="sr"><span class="h">이 폰을 쓰는 사람</span><div class="seg" id="sWho"><button class="pill" data-v="엄마">엄마</button><button class="pill" data-v="아빠">아빠</button><button class="pill" data-v="가족">가족</button></div></div>
     <div class="sr"><span class="h">첫 화면에 보일 버튼</span><span class="help">쓰지 않는 기록은 꺼 두세요.</span><div class="seg" id="sShow"></div></div>
     <div class="sr"><span class="h">밤 화면</span><div class="seg" id="sNight"><button class="pill" data-v="auto">자동 (밤 9시~아침 7시)</button><button class="pill" data-v="on">켜기</button><button class="pill" data-v="off">끄기</button></div></div>
-    <div class="sr" id="remindBox"><span class="h">수유 알림</span><span class="help">마지막 수유를 시작한 때부터 정한 시간이 지나면 알려줘요.<br>간격은 아기 수유 텀에 맞게 직접 정해요.</span>
+    <div class="sr" id="remindBox"><span class="h">수유 알림</span><span class="help">마지막 수유를 시작한 때부터 정한 시간이 지나면 알려줘요.<br>간격은 아기 수유 텀에 맞게 직접 정해요.<br>한 폰에서 바꾸면 가족 폰 모두 같은 간격이 돼요.</span>
       <div class="seg" id="sRemind"><button class="pill" data-v="0">끄기</button><button class="pill" data-v="120">2시간</button><button class="pill" data-v="150">2시간 30분</button><button class="pill" data-v="180">3시간</button><button class="pill" data-v="custom">직접 정하기</button></div>
       <div class="two" id="rCustom" hidden><div class="fl"><label for="rH">시간</label><select id="rH"></select></div><div class="fl"><label for="rM">분</label><select id="rM"></select></div></div>
       <div class="help" id="rNow"></div><div class="pushrow"><button class="pill" id="pushBtn">이 폰에서 알림 받기</button><span class="help" id="pushSt"></span></div></div>
@@ -564,13 +564,13 @@ document.addEventListener('click',e=>{
   if(t.dataset.sh){prefs.show[t.dataset.sh]=prefs.show[t.dataset.sh]?0:1;storeP();render()}
   if(t.dataset.v&&t.closest('#sWho')){prefs.who=t.dataset.v;storeP();renderSet();famUpdate()}
   if(t.dataset.v&&t.closest('#sNight')){prefs.night=t.dataset.v;storeP();render()}
-  if(t.dataset.v&&t.closest('#sRemind')){if(t.dataset.v==='custom'){prefs.rCustom=1;if(!+prefs.remind)prefs.remind=150}else{prefs.rCustom=0;prefs.remind=+t.dataset.v}storeP();render();pushSync()}
+  if(t.dataset.v&&t.closest('#sRemind')){if(t.dataset.v==='custom'){prefs.rCustom=1;if(!+prefs.remind)prefs.remind=150}else{prefs.rCustom=0;prefs.remind=+t.dataset.v}remindSave()}
   if(t.hasAttribute('data-go-remind')){$$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='set'));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-set'));$('#remindBox').scrollIntoView({block:'center'})}
 });
 $('#addBatch').onclick=()=>batchSheet(sod(dayOff));
 $('#mPrev').onclick=()=>{mOff--;renderCal()};
 $('#mNext').onclick=()=>{if(mOff<0){mOff++;renderCal()}};
-const rSet=()=>{const v=(+$('#rH').value)*60+(+$('#rM').value);prefs.remind=v;prefs.rCustom=1;storeP();render();pushSync()};$('#rH').onchange=rSet;$('#rM').onchange=rSet;
+const rSet=()=>{const v=(+$('#rH').value)*60+(+$('#rM').value);prefs.remind=v;prefs.rCustom=1;remindSave()};$('#rH').onchange=rSet;$('#rM').onchange=rSet;
 $('#sName').oninput=e=>{prefs.name=e.target.value.trim();storeP();renderHome()};$('#sName').onchange=()=>famUpdate();
 $('#sCsv').onclick=()=>{const o=$('#csvOut');o.value=csv();o.hidden=false;$('#sCopy').hidden=false};
 $('#sCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#csvOut').value);toast('복사했어요',null)}catch(e){$('#csvOut').select();toast('글자를 길게 눌러 복사해 주세요',null)}};
@@ -621,7 +621,8 @@ async function famLoad(){
   if(!secret)return;
   try{const f=await rpc('family_info',{p_secret:secret});if(!f)return;
     if(f.name&&f.name!==prefs.name&&document.activeElement!==$('#sName')){prefs.name=f.name;storeP();renderHome();renderSet()}
-    $('#famInfo').innerHTML=`연결된 폰 ${f.members.length}대<br>`+f.members.map(m=>`· ${esc(m.role)}${m.me?' (이 폰)':''}`).join('<br>');
+    $('#famInfo').innerHTML=`연결된 폰 ${f.members.length}대<br>`+f.members.map(m=>`· ${esc(m.role)}${m.me?' (이 폰)':''}${m.push?' · 알림 켜짐':''}`).join('<br>');
+    remindMerge(f);
   }catch(e){if(String(e.message).includes('not_member'))lost();else $('#famInfo').textContent='인터넷 연결되면 보여요.'}
 }
 async function famUpdate(){if(!secret)return;try{await rpc('update_family',{p_secret:secret,p_name:prefs.name||'아기',p_birth:prefs.birth||null,p_role:prefs.who});famLoad()}catch(e){}}
@@ -643,7 +644,7 @@ $('#fLeave').onclick=async()=>{const b=$('#fLeave');if(Date.now()-leaveArm>4000)
 $('#fDelete').onclick=async()=>{const b=$('#fDelete');if(Date.now()-delArm>4000){delArm=Date.now();b.textContent='되돌릴 수 없어요 · 한 번 더';setTimeout(()=>b.textContent='가족 전체 삭제',4000);return}
   try{await rpc('delete_family',{p_secret:secret});recs=[];save('fd_recs',recs);lost()}catch(e){toast(msgOf(e),null)}};
 window.addEventListener('online',kick);window.addEventListener('offline',()=>badge('인터넷 연결되면 맞춰요'));
-setInterval(()=>{if(!document.hidden)sync()},15000);
+let famTick=0;setInterval(()=>{if(!document.hidden){sync();if(++famTick%4===0)famLoad()}},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();famLoad()}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
@@ -696,6 +697,15 @@ function batchSheet(day){
 function confirmStart(type,side){
   open(`<h3>${type==='sleep'?'수면 시작':SIDE[side]+' 수유 시작'}</h3><p class="help">바로가기 아이콘으로 열었어요.</p><button class="go" id="cGo">지금 시작</button><button class="pill" data-close>닫기</button>`);
   $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='cGo'){close();type==='sleep'?add({type:'sleep',start:now(),end:null,pms:0},'잠들었어요 · 시간 재는 중'):startBreast(side)}if(t.hasAttribute('data-close'))close()};
+}
+/* 알림 간격은 가족 공통: 한 폰에서 바꾸면 서버에 올리고, 다른 폰은 받아서 맞춤 */
+async function remindSave(){prefs.rDirty=1;storeP();render();await remindPush()}
+async function remindPush(){if(!secret)return;try{await rpc('set_family_remind',{p_secret:secret,p_min:+prefs.remind||0});prefs.rDirty=0;prefs.rSync=1;storeP()}catch(e){}pushUI()}
+function remindMerge(f){if(typeof f.remind!=='number')return;
+  if(prefs.rDirty||(!prefs.rSync&&+prefs.remind>0&&!f.remind)){remindPush();return}
+  prefs.rSync=1;
+  if(f.remind!==(+prefs.remind||0)){prefs.remind=f.remind;prefs.rCustom=![0,120,150,180].includes(f.remind)?1:0;storeP();if(!$('#sheet').classList.contains('on'))render();pushUI()}
+  else storeP();
 }
 /* 푸시 알림: 마지막 수유 시작 + 정한 간격이 지나면 서버가 이 폰에 알림을 보냄 */
 const b64u=x=>{const p='='.repeat((4-x.length%4)%4),r=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
