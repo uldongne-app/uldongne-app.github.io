@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>울동네 수유기록</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFFEF7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="수유기록">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="부부가 함께 아기의 모유 수유, 젖병, 유축, 기저귀, 수면, 체온·약·이유식·성장 기록을 남기는 수유기록 앱입니다. 부부 폰 두 대가 가족 코드로 연결돼 같은 기록을 봅니다. 큰 버튼으로 한 번에 기록하고, 타이머와 하루 띠, 타임라인, 하루·7일 요약을 봅니다. 노란 파스텔 색에 밤 화면이 있는 모바일 앱 모양입니다.">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<style>
+/* VOICE: 다정하고 조용한, 새벽 3시에 한 손으로 쓰는 도구
+   IDEA: 아기 수첩 한 장 — 바나나우유색 종이 위 큰 단추들
+   PICTURE: 첫 화면 자체가 기록판(마지막 기록 + 큰 버튼)
+   COLOUR/TYPE: 바나나우유 노랑 + 진한 갈색 글자, 밤엔 어두운 갈색 / Pretendard 하나(굵기로 구분)
+   LAYOUT: 한 열, 최대 520px, 아래 탭 고정 */
+:root{--bg:#FFFEF7;--card:#FFFFFF;--line:#F3E2AE;--btn:#FFF0BF;--acc:#F7D671;--ink:#5B4A1F;--sub:#8C7C50;--soft:#FFF6D9;--warn:#B8502A;color-scheme:light}
+body.night{--bg:#14130F;--card:#1E1C16;--line:#3A3425;--btn:#26231A;--acc:#D9B95A;--ink:#F2E8CC;--sub:#A99D7C;--soft:#24211A;--warn:#E59A7A;color-scheme:dark}
+body.night .bb{border:1px solid #4A4128;box-shadow:none}
+body.night .bb svg:not(.drop) circle,body.night .bb svg:not(.drop) rect,body.night .bb svg:not(.drop) path{opacity:.85}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word;padding-bottom:calc(88px + env(safe-area-inset-bottom));transition:background .3s}
+h1,h2,h3{font-weight:700;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px}
+.note{font-size:13px;color:var(--sub);text-align:center;padding:18px 8px 8px;line-height:1.6}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 0 10px}
+.logo{width:44px;height:44px;flex:none}
+.top h1{font-size:19px;line-height:1.1}
+.top .d{font-size:14px;color:var(--sub)}
+.sync{margin-left:auto;font-size:12px;color:var(--sub);background:var(--soft);padding:5px 10px;border-radius:99px;white-space:nowrap}
+</style>
+<div class="wrap">
+  <header class="top">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#FBE29A"/><path d="M8 22 24 9l16 13v3H8z" fill="#fff"/><rect x="19" y="24" width="10" height="16" rx="4" fill="#fff" stroke="#E9C55C" stroke-width="1.5"/><rect x="21" y="19" width="6" height="5" rx="2" fill="#F2C94C"/><path d="M19 30h10M19 34h10" stroke="#E9C55C" stroke-width="1.2"/></svg>
+    <div><h1 id="babyName">콩이 기록</h1><div class="d" id="today"></div></div>
+    <span class="sync" id="syncBadge">연결 전</span>
+  </header>
+</div>
+
+<style>
+.view{display:none}.view.on{display:block}
+.run{background:var(--acc);color:#3E3110;border-radius:22px;padding:14px 16px;margin:4px 0 12px;display:grid;gap:8px}
+body.night .run{color:#1F1B12}
+.run .t{font-weight:600;font-size:16px;line-height:1.2}
+.run .big{font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+.run .row{display:flex;gap:8px;flex-wrap:wrap}
+.run button{background:rgba(255,255,255,.65);border-radius:14px;min-height:46px;padding:0 10px;font-weight:600;font-size:15px;flex:1;white-space:nowrap}
+.run .ask{font-size:14px}
+.last{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:4px 16px;margin-bottom:14px}
+.last div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.last div:last-child{border:0}
+.last b{font-weight:600;font-size:15px;white-space:nowrap}
+.last .tk{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;font-size:14px}
+.last span{color:var(--sub);text-align:right;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bb{background:var(--btn);border-radius:24px;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:17px;box-shadow:0 3px 0 var(--line);transition:transform .1s;padding:8px}
+.bb:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.bb svg{width:30px;height:30px}
+.bb small{font-weight:400;font-size:13px;color:var(--sub);min-height:1.2em}
+.bb.wide{grid-column:1/-1;width:100%;min-height:76px;flex-direction:row;gap:12px}
+.bb svg.drop{width:46px;height:42px}
+.bb.hide,.sec.hide{display:none}
+.sec{margin-bottom:14px}
+.sh{font-size:13px;color:var(--sub);margin:0 4px 6px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bb.sm{min-height:78px;font-size:16px}
+.bb.xs{min-height:56px;font-size:15px;flex-direction:row}
+.bb.rep{background:var(--card);border:2px solid var(--acc)}
+.bb.rep:disabled{opacity:.5}
+.qrow{display:flex;gap:8px;margin:0 0 12px;overflow-x:auto;padding-bottom:2px}
+.qrow:empty{display:none}
+.qb{flex:none;background:var(--card);border:2px solid var(--acc);border-radius:16px;min-height:52px;padding:6px 14px;font-weight:600;font-size:16px;text-align:left;line-height:1.2}
+.qb small{display:block;font-weight:400;font-size:12px;color:var(--sub)}
+</style>
+<main class="wrap">
+<section class="view on" id="v-home">
+  <div id="runBox"></div>
+  <div class="last" id="lastBox"></div>
+
+  <div class="sec" data-show="breast"><h3 class="sh">모유 수유</h3><div class="grid">
+    <button class="bb" data-act="breast-L"><svg class="drop" viewBox="0 0 44 40" aria-hidden="true"><circle cx="22" cy="21" r="14" fill="#FFE7C7" stroke="#E9B949" stroke-width="1.6"/><path d="M17 9q5-5 9 0" fill="none" stroke="#5B4A1F" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="20" r="1.6" fill="#5B4A1F"/><circle cx="22" cy="20" r="1.6" fill="#5B4A1F"/><ellipse cx="13" cy="25" rx="2.4" ry="1.4" fill="#F5A99A"/><path d="M17 26q2 1.6 4 0" fill="none" stroke="#5B4A1F" stroke-width="1.3" stroke-linecap="round"/></svg>왼쪽<small id="hintL"></small></button>
+    <button class="bb" data-act="breast-R"><svg class="drop" viewBox="0 0 44 40" aria-hidden="true"><circle cx="22" cy="21" r="14" fill="#FFE7C7" stroke="#E9B949" stroke-width="1.6"/><path d="M18 9q5-5 9 0" fill="none" stroke="#5B4A1F" stroke-width="1.6" stroke-linecap="round"/><circle cx="22" cy="20" r="1.6" fill="#5B4A1F"/><circle cx="28" cy="20" r="1.6" fill="#5B4A1F"/><ellipse cx="31" cy="25" rx="2.4" ry="1.4" fill="#F5A99A"/><path d="M23 26q2 1.6 4 0" fill="none" stroke="#5B4A1F" stroke-width="1.3" stroke-linecap="round"/></svg>오른쪽<small id="hintR"></small></button>
+  </div></div>
+
+  <div class="sec" data-show="bottle"><h3 class="sh">젖병</h3><div class="grid">
+    <button class="bb sm" data-act="bottle"><svg viewBox="0 0 40 40"><rect x="13" y="12" width="14" height="24" rx="5" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M16 12V8h8v4M17 6h6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M13 24h14v7a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z" fill="#F2C94C" opacity=".7"/></svg>양 고르기</button>
+    <button class="bb sm rep" id="repBottle" data-rep="">지난번처럼<small>기록 없음</small></button>
+  </div></div>
+
+  <div class="sec" data-show="diaper"><h3 class="sh">기저귀</h3><div class="g3">
+    <button class="bb xs" data-dq="pee">소변</button><button class="bb xs" data-dq="poo">대변</button><button class="bb xs" data-dq="both">둘 다</button>
+  </div></div>
+
+  <div class="sec" data-show="sleep"><h3 class="sh">잠</h3>
+    <button class="bb wide" data-act="sleep"><svg viewBox="0 0 40 40"><path d="M26 8a13 13 0 1 0 8 20A11 11 0 0 1 26 8z" fill="#fff" stroke="currentColor" stroke-width="2"/></svg><span id="sleepLbl">잠들었어요</span></button>
+  </div>
+
+  <div class="sec"><h3 class="sh">그 밖에</h3><div class="grid">
+    <button class="bb xs" data-act="pump" data-show="pump">유축</button>
+    <button class="bb xs" data-act="etc" style="flex-direction:column;gap:0">다른 기록<small>체온 · 약 · 이유식 · 성장</small></button>
+    <button class="bb xs" data-act="batch" style="grid-column:1/-1;flex-direction:column;gap:0">지난 기록 넣기<small>종이에 적어 둔 기록을 날짜별로 한꺼번에</small></button>
+  </div></div>
+</section>
+
+<style>
+.head2{display:flex;align-items:center;gap:8px;margin:6px 0 12px}
+.head2 h2{font-size:20px;flex:1}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:99px;min-height:44px;padding:0 14px;font-size:14px;white-space:nowrap}
+.pill.on{background:var(--btn);border-color:var(--acc)}
+.pill:disabled{opacity:.4}
+.daybar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.daybar b{font-weight:600;font-size:16px;text-align:center;flex:1}
+.list{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;text-align:left;width:100%}
+.it .tm{font-weight:600;font-size:14px;white-space:nowrap}
+.it .w{font-size:12px;color:var(--sub);white-space:nowrap}
+.it .k{font-weight:600;font-size:15px}
+.it .x{font-size:14px;color:var(--sub)}
+.tag{display:inline-block;font-size:12px;border-radius:8px;padding:1px 7px;background:var(--soft);margin-left:4px;font-weight:400}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;margin-bottom:14px}
+.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cg .wd{text-align:center;font-size:12px;color:var(--sub);padding:2px 0}
+.cd{border-radius:12px;min-height:58px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--bg);font-size:12px;line-height:1.25}
+.cd b{font-weight:600;font-size:14px}
+.cd .f{font-weight:600;font-size:13px}
+.cd .m{color:var(--sub);font-size:11px}
+.cd.has{background:var(--btn)}
+.cd.sel{outline:3px solid var(--acc)}
+.cd.tod b{text-decoration:underline}
+.cd:disabled{opacity:.35}
+.wk{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 14px;margin-bottom:14px}
+.wk summary{min-height:48px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer}
+.wk[open]{padding-bottom:12px}.wk .chart{border:0;padding:8px 0 0;margin:0}
+.cnote{font-size:12px;color:var(--sub);text-align:center;margin:8px 0 0}
+.empty{text-align:center;color:var(--sub);padding:36px 10px;background:var(--card);border:1px dashed var(--line);border-radius:20px}
+.empty button{margin-top:10px}
+</style>
+<section class="view" id="v-time">
+  <div class="head2"><h2>달력</h2><button class="pill" id="addBatch">+ 지난 기록 넣기</button></div>
+  <div class="cal"><div class="daybar"><button class="pill" id="mPrev">‹ 지난달</button><b id="mLabel"></b><button class="pill" id="mNext">다음달 ›</button></div>
+  <div class="cg" id="calGrid"></div><p class="cnote">칸 숫자: 수유 횟수 · 젖병 ml 합계</p></div>
+  <details class="wk" id="wk"><summary>최근 7일 보기</summary><div id="weekBox"></div></details>
+  <div class="daybar"><b id="dLabel"></b></div>
+  <div id="daySum"></div>
+  <h3 class="sh" style="margin-top:12px">기록 목록</h3>
+  <div class="list" id="timeList"></div>
+  <p class="fix">기록을 모아 보여줄 뿐, 정상 여부를 판단하지 않아요.</p>
+</section>
+
+<style>
+.ribbon{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.ribbon h3{font-size:15px;margin-bottom:8px}
+.rb{position:relative;height:56px;border-radius:10px;background:var(--soft);overflow:hidden}
+.rb i{position:absolute;top:0;bottom:0}
+.rb .sl{background:#C8B98A;opacity:.55}
+.rb .fe{background:var(--acc);width:3px;top:6px;bottom:24px;border-radius:2px}
+.rb .di{background:var(--warn);width:3px;top:34px;bottom:6px;border-radius:2px;opacity:.8}
+.rlab{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:4px}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-top:6px}
+.leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.st .l{font-size:14px;color:var(--sub)}
+.st .n{font-weight:700;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.st .n small{font-size:15px}
+.st .s{font-size:13px;color:var(--sub)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}
+.chart h3{font-size:15px;margin-bottom:8px}
+.bars{display:grid;gap:7px}
+.br{display:grid;grid-template-columns:46px 1fr 70px;gap:8px;align-items:center;font-size:14px}
+.br i{display:block;height:16px;border-radius:8px;background:var(--acc);min-width:2px}
+.br em{font-style:normal;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fix{font-size:13px;color:var(--sub);text-align:center;margin-top:12px}
+</style>
+
+<style>
+.set{display:grid;gap:10px}
+.sr{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:8px}
+.sr .h{font-weight:700;font-size:16px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%}
+textarea{padding:10px 12px;min-height:110px;font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg .pill{flex:1 1 auto}
+.danger{color:var(--warn)}
+.codebox{font-size:30px;font-weight:700;letter-spacing:.12em;text-align:center;background:var(--soft);border-radius:14px;padding:12px;font-variant-numeric:tabular-nums}
+.codebox small{display:block;font-size:13px;letter-spacing:0;font-weight:400;color:var(--sub)}
+.lk{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;text-decoration:none;color:var(--ink);white-space:normal;padding:8px 14px;border-radius:14px}
+.help{font-size:14px;line-height:1.7}
+.ibox{background:var(--soft);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.lk small{display:block;font-size:13px;color:var(--sub)}
+</style>
+<section class="view" id="v-info">
+  <div class="head2"><h2>공식 육아 정보</h2></div>
+  <p class="help ibox">수유량, 대소변 색·횟수 같은 기준은 앱이 만들지 않아요.<br>정부 기관이 낸 자료로 바로 이동해요.<br>내용은 각 기관이 제공하고, 앱은 고치거나 판단하지 않아요.</p>
+  <div class="set">
+    <div class="sr"><span class="h">수유 (모유·분유 양과 횟수)</span>
+      <a class="pill lk" href="https://health.kdca.go.kr" target="_blank" rel="noopener">질병관리청 국가건강정보포털<br><small>검색창에 "모유수유", "영유아 식이영양"</small></a>
+      <a class="pill lk" href="https://m.korea.kr/archive/expDocView.do?docId=41873" target="_blank" rel="noopener">보건복지부 「아이와 부모가 함께 만드는 행복한 첫걸음 육아」<br><small>신생아 돌보기 · 신생아 건강관리</small></a></div>
+    <div class="sr"><span class="h">대소변 (색·횟수)</span>
+      <a class="pill lk" href="https://health.kdca.go.kr" target="_blank" rel="noopener">질병관리청 국가건강정보포털<br><small>검색창에 "영유아 대변", "혈변"</small></a>
+      <a class="pill lk" href="https://m.korea.kr/archive/expDocView.do?docId=41873" target="_blank" rel="noopener">보건복지부 육아 안내<br><small>신생아 건강관리</small></a></div>
+    <div class="sr"><span class="h">예방접종</span>
+      <a class="pill lk" href="https://nip.kdca.go.kr" target="_blank" rel="noopener">질병관리청 예방접종도우미<br><small>접종 일정 · 위탁의료기관 찾기</small></a></div>
+    <div class="sr"><span class="h">걱정될 때</span><span class="help">아기 상태가 걱정되면 소아청소년과에 문의하세요.<br>응급이면 119에 전화하세요.</span></div>
+  </div>
+</section>
+<section class="view" id="v-set">
+  <div class="head2"><h2>설정</h2></div>
+  <div class="set">
+    <div class="sr"><span class="h">아기 애칭</span><input id="sName" maxlength="12" autocomplete="off"></div>
+    <div class="sr"><span class="h">이 폰을 쓰는 사람</span><div class="seg" id="sWho"><button class="pill" data-v="엄마">엄마</button><button class="pill" data-v="아빠">아빠</button><button class="pill" data-v="가족">가족</button></div></div>
+    <div class="sr"><span class="h">첫 화면에 보일 버튼</span><span class="help">쓰지 않는 기록은 꺼 두세요.</span><div class="seg" id="sShow"></div></div>
+    <div class="sr"><span class="h">밤 화면</span><div class="seg" id="sNight"><button class="pill" data-v="auto">자동 (밤 9시~아침 7시)</button><button class="pill" data-v="on">켜기</button><button class="pill" data-v="off">끄기</button></div></div>
+    <div class="sr" id="remindBox"><span class="h">수유 알림</span><span class="help">마지막 수유를 시작한 때부터 정한 시간이 지나면 알려줘요.<br>간격은 아기 수유 텀에 맞게 직접 정해요.<br>(실제 알림은 서버 작업 때 켜져요.)</span>
+      <div class="seg" id="sRemind"><button class="pill" data-v="0">끄기</button><button class="pill" data-v="120">2시간</button><button class="pill" data-v="150">2시간 30분</button><button class="pill" data-v="180">3시간</button><button class="pill" data-v="custom">직접 정하기</button></div>
+      <div class="two" id="rCustom" hidden><div class="fl"><label for="rH">시간</label><select id="rH"></select></div><div class="fl"><label for="rM">분</label><select id="rM"></select></div></div>
+      <div class="help" id="rNow"></div></div>
+    <div class="sr"><span class="h">빠른 기록 아이콘</span><span class="help">기록마다 홈 화면 아이콘을 따로 만들 수 있어요.<br>아이콘을 누르면 그 기록 창이 바로 열려요.<br>(실제 주소는 서버 작업 때 정해져요.)</span>
+      <div class="seg"><a class="pill lk" href="#diaper">기저귀 바로가기</a><a class="pill lk" href="#bottle">젖병 바로가기</a><a class="pill lk" href="#breast-left">모유 왼쪽</a><a class="pill lk" href="#breast-right">모유 오른쪽</a><a class="pill lk" href="#sleep">수면</a></div></div>
+    <div class="sr" id="famBox"><span class="h">가족 연결</span><div id="famInfo" class="help">불러오는 중…</div>
+      <button class="pill" id="fInvite">다른 폰 연결 코드 만들기</button><div id="fCode" class="codebox" hidden></div>
+      <button class="pill" id="fSync">지금 맞추기</button></div>
+    <div class="sr"><span class="h">기록 내보내기</span><span class="help">표 형식(CSV) 글자를 복사해서 메모장이나 엑셀에 붙여 넣어요.</span><button class="pill" id="sCsv">내보낼 글자 만들기</button><textarea id="csvOut" readonly hidden></textarea><button class="pill" id="sCopy" hidden>복사하기</button></div>
+    <div class="sr"><span class="h">연결 해제·삭제</span><span class="help">연결 해제: 이 폰만 가족에서 빠져요. 기록은 다른 폰에 남아요.<br>가족 전체 삭제: 서버의 가족 기록이 모두 지워지고 되돌릴 수 없어요.</span>
+      <div class="seg"><button class="pill" id="fLeave">이 폰 연결 해제</button><button class="pill danger" id="fDelete">가족 전체 삭제</button></div></div>
+    <div class="sr"><span class="h">도움말</span><span class="help">이 앱은 의료 기기나 의료 상담이 아니에요.<br>아기 상태가 걱정되면 소아청소년과에 문의하세요.<br>응급이면 119에 전화하세요.</span></div>
+  </div>
+</section>
+</main>
+
+<style>
+.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabbar div{display:flex;max-width:520px;width:100%}
+.tabbar button{flex:1;min-height:58px;font-weight:600;font-size:13px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabbar button.on{color:var(--ink)}
+.tabbar button.on::after{content:"";width:22px;height:4px;border-radius:2px;background:var(--acc)}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center;transition:.25s;z-index:20;width:min(92vw,420px);pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast span{flex:1}
+.toast button{background:var(--acc);color:#3E3110;border-radius:12px;min-height:44px;padding:0 14px;font-weight:700}
+</style>
+<div class="wrap"><p class="note">의료 기기·의료 상담이 아니에요.<br>정부·지자체 공식 앱이 아니에요.</p></div>
+<nav class="tabbar"><div>
+  <button class="on" data-tab="home">기록</button><button data-tab="time">달력</button><button data-tab="info">육아 정보</button><button data-tab="set">설정</button>
+</div></nav>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">되돌리기</button></div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(40,30,10,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:520px;border-radius:26px 26px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92vh;overflow:auto}
+.panel h3{font-size:19px}
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+.choice .pill{min-height:52px;font-weight:600;font-size:15px;border-radius:18px;white-space:normal}
+.num{display:flex;align-items:center;gap:10px}
+.num .v{flex:1;text-align:center;font-weight:600;font-size:38px;font-variant-numeric:tabular-nums}
+.num .pill{min-width:64px;min-height:54px;font-weight:600;font-size:18px}
+.quick{display:flex;gap:6px;flex-wrap:wrap}.quick .pill{flex:1}
+.go{background:var(--acc);color:#3E3110;border-radius:18px;min-height:54px;font-weight:700;font-size:17px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fl{display:grid;gap:4px}.fl label{font-size:14px;color:var(--sub)}
+.err{color:var(--warn);font-size:14px;min-height:1em}
+.bt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bt .pill{min-height:46px;border-radius:14px;font-size:14px;white-space:normal;line-height:1.2;padding:4px 6px}
+.blist{display:grid;gap:4px;max-height:180px;overflow:auto}
+.blist div{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;font-size:14px}
+.blist button{min-height:36px;padding:0 10px;color:var(--warn)}
+</style>
+<style>
+.onb{position:fixed;inset:0;background:var(--bg);z-index:30;overflow:auto;display:none}
+.onb.on{display:block}
+.onb .wrap{padding-top:calc(28px + env(safe-area-inset-top));padding-bottom:40px;display:grid;gap:14px}
+.onb h2{font-size:22px}
+.onb .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:10px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px}
+</style>
+<div class="onb" id="onb"><div class="wrap">
+  <svg class="logo" viewBox="0 0 48 48" aria-hidden="true" style="width:56px;height:56px"><rect width="48" height="48" rx="14" fill="#FBE29A"/><path d="M8 22 24 9l16 13v3H8z" fill="#fff"/><rect x="19" y="24" width="10" height="16" rx="4" fill="#fff" stroke="#E9C55C" stroke-width="1.5"/><rect x="21" y="19" width="6" height="5" rx="2" fill="#F2C94C"/><path d="M19 30h10M19 34h10" stroke="#E9C55C" stroke-width="1.2"/></svg>
+  <h2>울동네 수유기록</h2>
+  <p class="help">아기 수유·기저귀·수면을 부부가 함께 적는 앱이에요.<br>의료 기기나 의료 상담이 아니에요.<br>아기 상태가 걱정되면 소아청소년과에 문의하고, 응급이면 119에 전화하세요.<br>정부·지자체 공식 앱이 아니에요.</p>
+  <p class="help ibox" id="iosTip" hidden>아이폰은 먼저 사파리 아래 공유 버튼 → "홈 화면에 추가"를 하고, 홈 화면 아이콘으로 열어서 연결해 주세요.<br>사파리에서 연결하면 홈 화면 앱과 따로 저장돼요.</p>
+  <div class="card"><b>이 폰을 쓰는 사람</b><div class="seg" id="oWho"><button class="pill on" data-v="엄마">엄마</button><button class="pill" data-v="아빠">아빠</button><button class="pill" data-v="가족">가족</button></div></div>
+  <label class="chk"><input type="checkbox" id="oAgree"><span>가족끼리 기록을 함께 보려고 기록(아기 애칭·생일·수유 등 기록)을 서버에 저장하는 것에 동의해요.<br>서버: Supabase(서울). 가족 전체 삭제를 누르면 지워져요.</span></label>
+  <div class="card"><b>처음 시작해요</b>
+    <div class="fl"><label for="oName">아기 애칭 (실명 대신)</label><input id="oName" maxlength="12" placeholder="예: 콩이"></div>
+    <div class="fl"><label for="oBirth">생일 (선택)</label><input id="oBirth" type="date"></div>
+    <button class="go" id="oNew">새 가족 만들기</button></div>
+  <div class="card"><b>다른 폰에서 이미 만들었어요</b>
+    <div class="fl"><label for="oCode">연결 코드 8자리 (다른 폰 설정 → 가족 연결에서 만들기)</label><input id="oCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="예: YJK8FSHE"></div>
+    <button class="go" id="oJoin">코드로 연결하기</button></div>
+  <div class="err" id="oErr"></div>
+</div></div>
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mem={};
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return mem[k]??d}};
+const save=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let recs=load('fd_recs',[]);
+let prefs=Object.assign({name:'콩이',who:'엄마',night:'auto',remind:0,show:{breast:1,bottle:1,pump:1,diaper:1,sleep:1}},load('fd_prefs',{}));
+if(typeof prefs.remind==='string')prefs.remind=Math.round(parseFloat(prefs.remind)*60)||0;
+let dayOff=0,mOff=0,rng=1,lastUndo=null,toastT;
+const store=()=>{save('fd_recs',recs);if(typeof kick==='function')kick()},storeP=()=>save('fd_prefs',prefs);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const now=()=>Date.now(),MIN=60e3;
+
+const hm=t=>{const d=new Date(t);let h=d.getHours();const ap=h<12?'오전':'오후';h=h%12||12;return `${ap} ${h}:${String(d.getMinutes()).padStart(2,'0')}`};
+const dur=ms=>{const m=Math.max(0,Math.round(ms/MIN));if(m<60)return m+'분';const h=Math.floor(m/60);return h+'시간'+(m%60?' '+m%60+'분':'')};
+const ago=t=>{const m=Math.floor((now()-t)/MIN);return m<1?'방금':dur(m*MIN)+' 전'};
+const sod=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);return d.getTime()};
+const dname=t=>{const d=new Date(t),y=new Date().getFullYear();return (d.getFullYear()!==y?d.getFullYear()+'년 ':'')+`${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`};
+const clock=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60,p=n=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(c)}`:`${p(m)}:${p(c)}`};
+const len=r=>{const e=r.end||now();return e-r.start-(r.pms||0)-(r.pAt&&!r.end?now()-r.pAt:0)};
+
+const KIND={breast:'모유',bottle:'젖병',pump:'유축',diaper:'기저귀',sleep:'수면',temp:'체온',med:'약',solid:'이유식',bath:'목욕',growth:'성장',memo:'메모'};
+const SIDE={L:'왼쪽',R:'오른쪽',B:'양쪽'};
+const DIA={pee:'소변',poo:'대변',both:'소변+대변',dry:'마른 기저귀'};
+const BOT={formula:'분유',pumped:'유축 모유'};
+const TIMED=['breast','sleep'];
+const desc=r=>{
+  const n=r.note?` · ${r.note}`:'';
+  switch(r.type){
+    case 'breast':return `${SIDE[r.side]} · ${r.end?dur(len(r)):(r.noEnd?'시간 모름':'진행 중')}${n}`;
+    case 'bottle':return `${BOT[r.kind]} ${r.ml}ml${n}`;
+    case 'pump':return `${SIDE[r.side]} ${r.ml}ml${n}`;
+    case 'diaper':return DIA[r.diaper]+n;
+    case 'sleep':return (r.end?dur(len(r)):(r.noEnd?'시간 모름':'자는 중'))+n;
+    case 'temp':return `${r.val}℃${n}`;
+    case 'med':return (r.val||'')+n;
+    case 'solid':return (r.ml?r.ml+'g':'')+(r.val?' '+r.val:'')+n;
+    case 'growth':return [r.h&&`키 ${r.h}cm`,r.w&&`몸무게 ${r.w}kg`,r.hc&&`머리둘레 ${r.hc}cm`].filter(Boolean).join(' · ')+n;
+    default:return (r.note||'');
+  }
+};
+const live=()=>recs.filter(r=>!r.del);
+const running=()=>live().filter(r=>TIMED.includes(r.type)&&!r.end&&!r.noEnd);
+const lastOf=f=>live().filter(f).sort((a,b)=>b.start-a.start)[0];
+
+function night(){const h=new Date().getHours();document.body.classList.toggle('night',prefs.night==='on'||(prefs.night==='auto'&&(h>=21||h<7)))}
+function add(r,msg){r.id=uid();r.by=prefs.who;r.upd=now();recs.push(r);store();toast(msg,()=>{r.del=true;r.upd=now();store();render()});render()}
+function toast(msg,undo){$('#toastMsg').textContent=msg;lastUndo=undo;$('#undo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
+$('#undo').onclick=()=>{if(lastUndo)lastUndo();lastUndo=null;$('#toast').classList.remove('on')};
+function finish(r){if(r.pAt){r.pms=(r.pms||0)+now()-r.pAt;r.pAt=null}r.end=now();r.upd=now()}
+function stopRun(r){const before={...r};finish(r);store();toast(`${KIND[r.type]} 기록했어요 · ${dur(len(r))}`,()=>{Object.assign(r,before,{upd:now()});store();render()});render()}
+function startBreast(side){const cur=running().find(r=>r.type==='breast');if(cur)finish(cur);add({type:'breast',side,start:now(),end:null,pms:0},`${SIDE[side]} 수유 시작했어요`)}
+
+function renderHome(){
+  $('#babyName').textContent=(prefs.name||'아기')+' 기록';
+  $('#today').textContent=dname(now());
+  $$('[data-show]').forEach(b=>b.classList.toggle('hide',!prefs.show[b.dataset.show]));
+  const run=running();
+  $('#runBox').innerHTML=run.map(r=>{
+    const long=len(r)>2*3600e3;
+    return `<div class="run"><div class="t">${r.type==='breast'?esc(SIDE[r.side])+' 수유 중':'자는 중'}${r.pAt?' · 잠시 멈춤':''} · ${esc(r.by)}</div>
+    <div class="big" data-len="${r.id}">${clock(len(r))}</div><div>${hm(r.start)} 시작</div>
+    ${long?'<div class="ask">아직 진행 중인가요?<br>끝났으면 끝 버튼을 눌러 주세요.</div>':''}
+    <div class="row">${r.type==='breast'?`<button data-sw="${r.id}">${r.side==='L'?'오른쪽으로':'왼쪽으로'}</button><button data-pause="${r.id}">${r.pAt?'다시 시작':'잠시 멈춤'}</button>`:''}<button data-stop="${r.id}">${r.type==='sleep'?'깼어요':'끝'}</button></div></div>`}).join('');
+  const feed=lastOf(r=>r.type==='breast'||r.type==='bottle');
+  const dia=lastOf(r=>r.type==='diaper');
+  const sl=lastOf(r=>r.type==='sleep');
+  const lb=lastOf(r=>r.type==='breast');
+  const T=(t,suf='')=>`<b class="tk" data-ago="${t}" data-suf="${suf}">${clock(now()-t)}${suf}</b>`;
+  const rows=[`<div><b>마지막 수유</b><span>${feed?T(feed.start,' 전')+' · '+esc(KIND[feed.type]+' '+desc(feed)):'기록 없음'}</span></div>`];
+  const rm=+prefs.remind||0;
+  rows.push(`<div><b>수유 알림</b><span><button class="pill" data-go-remind style="min-height:36px">${rm?(feed?hm(feed.start+rm*MIN)+' · '+dur(rm*MIN)+' 간격':dur(rm*MIN)+' 간격'):'꺼짐 · 정하기'}</button></span></div>`);
+  rows.push(`<div><b>마지막 기저귀</b><span>${dia?T(dia.start,' 전')+' · '+esc(desc(dia)):'기록 없음'}</span></div>`);
+  rows.push(`<div><b>잠</b><span>${sl?(sl.end?'깨어 있은 지 '+T(sl.end):sl.noEnd?'기록만 있음':`자는 중 <b class="tk" data-len="${sl.id}">${clock(len(sl))}</b>`):'기록 없음'}</span></div>`);
+  $('#lastBox').innerHTML=rows.join('');
+  $('#hintL').textContent=lb&&lb.side==='L'?'지난번 마지막 쪽':'누르면 시간 재기';
+  $('#hintR').textContent=lb&&lb.side==='R'?'지난번 마지막 쪽':'누르면 시간 재기';
+  const lbo=lastOf(r=>r.type==='bottle'),rb=$('#repBottle');
+  rb.dataset.rep=lbo?lbo.id:'';rb.disabled=!lbo;rb.innerHTML=lbo?`지난번처럼<small>${esc(BOT[lbo.kind])} ${esc(lbo.ml)}ml 바로 저장</small>`:'지난번처럼<small>기록 없음</small>';
+  $('#sleepLbl').textContent=run.some(r=>r.type==='sleep')?'깼어요':'잠들었어요';
+}
+
+function renderTime(){
+  const a=sod(dayOff),b=sod(dayOff+1);
+  $('#dLabel').textContent=(dayOff===0?'오늘 · ':'')+dname(a);
+  renderCal();
+  $('#daySum').innerHTML=dayStats(a);
+  const list=live().filter(r=>r.start>=a&&r.start<b).sort((x,y)=>y.start-x.start);
+  if(!list.length){$('#timeList').innerHTML=`<div class="empty">아직 기록이 없어요.<br>기록 탭의 버튼을 눌러 시작해요.</div>`;return}
+  const near=list.map((r,i)=>list.some((o,j)=>j!==i&&o.type===r.type&&o.by!==r.by&&Math.abs(o.start-r.start)<2*MIN));
+  $('#timeList').innerHTML=list.map((r,i)=>`<button class="it" data-edit="${r.id}">
+    <div><div class="tm">${hm(r.start)}</div><div class="w">${esc(r.by)}</div></div>
+    <div><div class="k">${esc(KIND[r.type])}${r.late?'<span class="tag">나중에 입력</span>':''}${near[i]?'<span class="tag">비슷한 기록</span>':''}</div><div class="x">${esc(desc(r))}${TIMED.includes(r.type)&&r.end?' · '+hm(r.end)+' 끝':''}${TIMED.includes(r.type)&&!r.end&&(r.noEnd||r.start<sod(0))?' · 끝 시간 없음':''}</div></div>
+    <div class="x">수정</div></button>`).join('');
+}
+
+function renderCal(){
+  const t=new Date();const first=new Date(t.getFullYear(),t.getMonth()+mOff,1);const y=first.getFullYear(),mo=first.getMonth();
+  $('#mLabel').textContent=(y!==t.getFullYear()?y+'년 ':'')+(mo+1)+'월';
+  $('#mNext').disabled=mOff>=0;
+  const days=new Date(y,mo+1,0).getDate(),today0=sod(0),sel=sod(dayOff);
+  let h='일월화수목금토'.split('').map(d=>`<div class="wd">${d}</div>`).join('')+'<div></div>'.repeat(first.getDay());
+  for(let d=1;d<=days;d++){const a=new Date(y,mo,d).getTime(),s=stats(a,a+864e5),fut=a>today0,ml=s.fml+s.pml;
+    h+=`<button class="cd ${s.feeds?'has':''} ${a===sel?'sel':''} ${a===today0?'tod':''}" data-day="${a}" ${fut?'disabled':''} aria-label="${mo+1}월 ${d}일 수유 ${s.feeds}회"><b>${d}</b>${s.feeds?`<span class="f">${s.feeds}회</span>`:''}${ml?`<span class="m">${ml}ml</span>`:''}</button>`}
+  $('#calGrid').innerHTML=h;
+}
+function stats(a,b){
+  const L=live().filter(r=>r.start>=a&&r.start<b),by=t=>L.filter(r=>r.type===t),sum=(arr,f)=>arr.reduce((s,r)=>s+f(r),0);
+  const br=by('breast'),bo=by('bottle'),di=by('diaper'),pu=by('pump');
+  const sl=live().filter(r=>r.type==='sleep'&&r.end&&r.end>a&&r.start<b);
+  return{feeds:br.length+bo.length,bL:br.filter(r=>r.side==='L').length,bR:br.filter(r=>r.side==='R').length,bMin:sum(br.filter(r=>r.end),len),
+    bo:bo.length,fml:sum(bo.filter(r=>r.kind==='formula'),r=>+r.ml||0),pml:sum(bo.filter(r=>r.kind==='pumped'),r=>+r.ml||0),pump:sum(pu,r=>+r.ml||0),pumpN:pu.length,
+    pee:di.filter(r=>r.diaper==='pee'||r.diaper==='both').length,poo:di.filter(r=>r.diaper==='poo'||r.diaper==='both').length,
+    sleep:sum(sl,r=>Math.min(r.end,b)-Math.max(r.start,a)-(r.start>=a&&r.end<=b?(r.pms||0):0))};
+}
+function ribbon(a){
+  const b=a+864e5,x=t=>((t-a)/864e5*100).toFixed(2);
+  const L=live();
+  const sl=L.filter(r=>r.type==='sleep'&&r.start<b&&(r.end||now())>a).map(r=>{const s=Math.max(r.start,a),e=Math.min(r.end||now(),b);return `<i class="sl" style="left:${x(s)}%;width:${Math.max(.4,(e-s)/864e5*100)}%"></i>`}).join('');
+  const fe=L.filter(r=>(r.type==='breast'||r.type==='bottle')&&r.start>=a&&r.start<b).map(r=>`<i class="fe" style="left:${x(r.start)}%"></i>`).join('');
+  const di=L.filter(r=>r.type==='diaper'&&r.start>=a&&r.start<b).map(r=>`<i class="di" style="left:${x(r.start)}%"></i>`).join('');
+  return `<div class="ribbon"><h3>하루 띠</h3><div class="rb">${sl}${fe}${di}</div><div class="rlab"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+  <div class="leg"><span style="--c:#C8B98A">잠</span><span style="--c:var(--acc)">수유</span><span style="--c:var(--warn)">기저귀</span></div></div>`;
+}
+function dayStats(a){const s=stats(a,a+864e5);
+  return ribbon(a)+`<div class="stats">
+      <div class="st"><div class="l">수유 횟수</div><div class="n">${s.feeds}<small>회</small></div><div class="s">모유 왼 ${s.bL} · 오 ${s.bR} · 젖병 ${s.bo}</div></div>
+      <div class="st"><div class="l">모유 수유 시간</div><div class="n">${dur(s.bMin)}</div><div class="s">끝난 기록만 합계</div></div>
+      <div class="st"><div class="l">젖병 합계</div><div class="n">${s.fml+s.pml}<small>ml</small></div><div class="s">분유 ${s.fml} · 유축 모유 ${s.pml}</div></div>
+      <div class="st"><div class="l">유축 합계</div><div class="n">${s.pump}<small>ml</small></div><div class="s">${s.pumpN}회</div></div>
+      <div class="st"><div class="l">기저귀</div><div class="n">${s.pee}<small>소변</small> ${s.poo}<small>대변</small></div><div class="s">소변+대변은 양쪽에 셈</div></div>
+      <div class="st"><div class="l">수면 합계</div><div class="n">${dur(s.sleep)}</div><div class="s">깬 시각까지 적힌 잠만</div></div></div>`}
+function renderWeek(){
+  const days=[...Array(7)].map((_,i)=>({o:i-6,s:stats(sod(i-6),sod(i-5))}));
+  const blk=(title,f,fmt)=>{const mx=Math.max(1,...days.map(d=>f(d.s)));return `<div class="chart"><h3>${title}</h3><div class="bars">${days.map(d=>{const v=f(d.s),dt=new Date(sod(d.o));return `<div class="br"><span>${d.o===0?'오늘':dt.getMonth()+1+'/'+dt.getDate()}</span><i style="width:${v/mx*100}%"></i><em>${fmt(v)}</em></div>`}).join('')}</div></div>`};
+  $('#weekBox').innerHTML=blk('수유 횟수',s=>s.feeds,v=>v+'회')+blk('젖병 합계',s=>s.fml+s.pml,v=>v+'ml')+blk('유축 합계',s=>s.pump,v=>v+'ml')+blk('기저귀',s=>s.pee+s.poo,v=>v+'회')+blk('수면 합계',s=>s.sleep,v=>dur(v));
+}
+function renderSet(){
+  if(document.activeElement!==$('#sName'))$('#sName').value=prefs.name||'';
+  $$('#sWho .pill').forEach(b=>b.classList.toggle('on',b.dataset.v===prefs.who));
+  $$('#sNight .pill').forEach(b=>b.classList.toggle('on',b.dataset.v===prefs.night));
+  const rm=+prefs.remind||0,pre=[0,120,150,180].includes(rm)&&!prefs.rCustom;
+  $$('#sRemind .pill').forEach(b=>b.classList.toggle('on',b.dataset.v==='custom'?!pre:pre&&+b.dataset.v===rm));
+  $('#rCustom').hidden=pre;
+  if(!$('#rH').options.length){$('#rH').innerHTML=[0,1,2,3,4,5,6].map(h=>`<option value="${h}">${h}시간</option>`).join('');$('#rM').innerHTML=[0,10,15,20,30,40,45,50].map(m=>`<option value="${m}">${m}분</option>`).join('')}
+  $('#rH').value=Math.floor(rm/60);$('#rM').value=[0,10,15,20,30,40,45,50].includes(rm%60)?rm%60:0;
+  $('#rNow').textContent=rm?`지금 설정: 마지막 수유 시작 ${dur(rm*MIN)} 뒤 알림`:'지금 설정: 알림 꺼짐';
+  $('#sShow').innerHTML=Object.entries({breast:'모유',bottle:'젖병',pump:'유축',diaper:'기저귀',sleep:'수면'}).map(([k,v])=>`<button class="pill ${prefs.show[k]?'on':''}" data-sh="${k}">${prefs.show[k]?'✓ ':''}${v}</button>`).join('');
+}
+function render(){night();renderHome();renderTime();renderWeek();renderSet()}
+
+/* sheets */
+const open=h=>{$('#toast').classList.remove('on');$('#panel').innerHTML=h;$('#sheet').classList.add('on')};
+const close=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')close()};
+function amountSheet(type){
+  const prev=lastOf(r=>r.type===type);
+  let ml=prev?+prev.ml:(type==='bottle'?80:60),k=type==='bottle'?(prev?prev.kind:'formula'):(prev?prev.side:'B');
+  const opts=type==='bottle'?BOT:SIDE;
+  open(`<h3>${KIND[type]} 기록</h3><div class="choice" id="ak">${Object.entries(opts).map(([a,b])=>`<button class="pill" data-k="${a}">${b}</button>`).join('')}</div>
+  <div class="num"><button class="pill" data-d="-10">−10</button><div class="v"><span id="mlv"></span><small style="font-size:18px">ml</small></div><button class="pill" data-d="10">+10</button></div>
+  <div class="quick">${[40,60,80,100,120,150].map(v=>`<button class="pill" data-q="${v}">${v}</button>`).join('')}</div>
+  <button class="go" id="aGo">지금 시각으로 저장</button><button class="pill" data-close>닫기</button>`);
+  const paint=()=>{$('#mlv').textContent=ml;$$('#ak .pill').forEach(b=>b.classList.toggle('on',b.dataset.k===k))};paint();
+  $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.k){k=t.dataset.k;paint()}
+    if(t.dataset.d){ml=Math.max(0,Math.min(500,ml+ +t.dataset.d));paint()}
+    if(t.dataset.q){ml=+t.dataset.q;paint()}
+    if(t.id==='aGo'){if(!ml)return;close();const r={type,ml,start:now(),end:null};type==='bottle'?r.kind=k:r.side=k;add(r,`${KIND[type]} ${type==='bottle'?BOT[k]:SIDE[k]} ${ml}ml 기록했어요`)}
+    if(t.hasAttribute('data-close'))close()};
+}
+function diaperSheet(){
+  open(`<h3>기저귀 기록</h3><div class="choice">${Object.entries(DIA).map(([k,v])=>`<button class="pill" data-di="${k}">${v}</button>`).join('')}</div><button class="pill" data-close>닫기</button>`);
+  $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.di){close();add({type:'diaper',diaper:t.dataset.di,start:now(),end:null},`기저귀 ${DIA[t.dataset.di]} 기록했어요`)}
+    if(t.hasAttribute('data-close'))close()};
+}
+function etcSheet(){
+  open(`<h3>다른 기록</h3><div class="choice">${['temp','med','solid','bath','growth','memo'].map(k=>`<button class="pill" data-et="${k}">${KIND[k]}</button>`).join('')}</div><button class="pill" data-close>닫기</button>`);
+  $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.et){if(t.dataset.et==='bath'){close();add({type:'bath',start:now(),end:null},'목욕 기록했어요')}else editSheet(null,t.dataset.et)}
+    if(t.hasAttribute('data-close'))close()};
+}
+const toLocal=t=>{if(!t)return '';const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
+const fromLocal=v=>{if(!v)return null;const[a,b]=v.split('T');const[y,m,d]=a.split('-').map(Number);const[h,mi]=(b||'0:0').split(':').map(Number);return new Date(y,m-1,d,h,mi).getTime()};
+const field=(id,label,val,type='text',extra='')=>`<div class="fl"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val??'')}" ${extra}></div>`;
+function editSheet(r,newType){
+  const isNew=!r;r=r?{...r}:{type:newType||'breast',side:'L',start:newType?now():now()-15*MIN,end:newType?null:now(),ml:'',kind:'formula',diaper:'pee',note:'',pms:0};
+  const draw=()=>{
+    const T=r.type,timed=TIMED.includes(T),seg=(obj,key)=>`<div class="choice">${Object.entries(obj).map(([k,v])=>`<button class="pill ${r[key]===k?'on':''}" data-f="${key}" data-val="${k}">${v}</button>`).join('')}</div>`;
+    open(`<h3>${isNew?KIND[T]+' 직접 입력':'기록 수정'}</h3>
+    ${isNew&&!newType?seg({breast:'모유',bottle:'젖병',pump:'유축',diaper:'기저귀',sleep:'수면'},'type'):''}
+    ${T==='breast'?seg({L:'왼쪽',R:'오른쪽'},'side'):''}
+    ${T==='bottle'?seg(BOT,'kind')+field('eMl','양 (ml)',r.ml,'number','inputmode="numeric" min="0" max="500"'):''}
+    ${T==='pump'?seg(SIDE,'side')+field('eMl','양 (ml)',r.ml,'number','inputmode="numeric" min="0" max="500"'):''}
+    ${T==='diaper'?seg(DIA,'diaper'):''}
+    ${T==='temp'?field('eVal','체온 (℃)',r.val,'number','inputmode="decimal" step="0.1" min="30" max="45"'):''}
+    ${T==='med'?field('eVal','약 이름·양 (직접 적기)',r.val,'text','maxlength="40"'):''}
+    ${T==='solid'?field('eVal','먹은 것',r.val,'text','maxlength="40"')+field('eMl','양 (g, 선택)',r.ml,'number','inputmode="numeric"'):''}
+    ${T==='growth'?`<div class="two">${field('eH','키 (cm)',r.h,'number','inputmode="decimal" step="0.1"')}${field('eW','몸무게 (kg)',r.w,'number','inputmode="decimal" step="0.01"')}</div>${field('eHc','머리둘레 (cm, 선택)',r.hc,'number','inputmode="decimal" step="0.1"')}`:''}
+    <div class="${timed?'two':''}">${field('eS',timed?'시작':'시각',toLocal(r.start),'datetime-local')}${timed?field('eE','끝 (비우면 진행 중)',toLocal(r.end),'datetime-local'):''}</div>
+    ${field('eN','메모 (선택)',r.note,'text','maxlength="60"')}
+    <div class="err" id="eErr"></div><button class="go" id="eGo">저장</button>
+    <div class="two">${isNew?'<span></span>':'<button class="pill danger" id="eDel">삭제</button>'}<button class="pill" data-close>닫기</button></div>`);
+  };
+  const keep=()=>{const g=id=>$('#'+id);if(g('eS'))r.start=fromLocal(g('eS').value)||r.start;if(g('eE'))r.end=fromLocal(g('eE').value);
+    for(const[id,k]of[['eMl','ml'],['eVal','val'],['eH','h'],['eW','w'],['eHc','hc'],['eN','note']])if(g(id))r[k]=g(id).value.trim()};
+  draw();
+  $('#panel').onclick=ev=>{const t=ev.target.closest('button');if(!t)return;
+    if(t.dataset.f){keep();r[t.dataset.f]=t.dataset.val;if(t.dataset.f==='type'&&!TIMED.includes(r.type))r.end=null;draw()}
+    if(t.hasAttribute('data-close'))close();
+    if(t.id==='eDel'){const o=recs.find(x=>x.id===r.id);o.del=true;o.upd=now();store();close();toast('삭제했어요',()=>{o.del=false;o.upd=now();store();render()});render()}
+    if(t.id==='eGo'){keep();const E=m=>{$('#eErr').textContent=m};
+      if(!r.start)return E('시각을 넣어 주세요.');
+      if(r.end&&r.end<r.start)return E('끝 시각이 시작보다 빨라요.');
+      if((r.type==='bottle'||r.type==='pump')&&!(+r.ml>0))return E('ml을 넣어 주세요.');
+      if(r.type==='temp'&&!(+r.val>0))return E('체온을 넣어 주세요.');
+      if(r.type==='med'&&!r.val)return E('약 이름을 적어 주세요.');
+      if(r.type==='growth'&&!(r.h||r.w||r.hc))return E('하나 이상 넣어 주세요.');
+      if(r.type==='memo'&&!r.note)return E('메모를 적어 주세요.');
+      if(!TIMED.includes(r.type))r.end=null;
+      if(r.end)delete r.noEnd;
+      if(isNew){close();add(r,`${KIND[r.type]} 기록을 추가했어요`)}else{const o=recs.find(x=>x.id===r.id);const before={...o};Object.assign(o,r,{upd:now()});store();close();toast('수정했어요',()=>{Object.assign(o,before,{upd:now()});store();render()});render()}}
+  };
+}
+
+function csv(){
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=live().sort((a,b)=>a.start-b.start).map(r=>[toLocal(r.start).replace('T',' '),r.end?toLocal(r.end).replace('T',' '):'',KIND[r.type],desc(r),r.by].map(q).join(','));
+  return ['"시작","끝","종류","내용","적은 사람"',...rows].join('\n');
+}
+
+/* events */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const a=t.dataset.act;
+  if(a==='breast-L')startBreast('L');
+  if(a==='breast-R')startBreast('R');
+  if(a==='bottle'||a==='pump')amountSheet(a);
+  if(a==='diaper')diaperSheet();
+  if(a==='etc')etcSheet();
+  if(a==='batch')batchSheet(sod(dayOff<0?dayOff:-1));
+  if(a==='sleep'){const s=running().find(r=>r.type==='sleep');s?stopRun(s):add({type:'sleep',start:now(),end:null,pms:0},'잠들었어요 · 시간 재는 중')}
+  if(t.dataset.stop)stopRun(recs.find(r=>r.id===t.dataset.stop));
+  if(t.dataset.sw){const r=recs.find(x=>x.id===t.dataset.sw);startBreast(r.side==='L'?'R':'L')}
+  if(t.dataset.pause){const r=recs.find(x=>x.id===t.dataset.pause);if(r.pAt){r.pms=(r.pms||0)+now()-r.pAt;r.pAt=null}else r.pAt=now();r.upd=now();store();render()}
+  if(t.dataset.dq){add({type:'diaper',diaper:t.dataset.dq,start:now(),end:null},`기저귀 ${DIA[t.dataset.dq]} 기록했어요`)}
+  if(t.dataset.rep){const o=recs.find(x=>x.id===t.dataset.rep);const r={type:o.type,start:now(),end:null};if(o.type==='bottle'){r.kind=o.kind;r.ml=o.ml}else r.diaper=o.diaper;add(r,`${KIND[r.type]} ${desc(r)} 기록했어요`)}
+  if(t.dataset.day){dayOff=Math.round((+t.dataset.day-sod(0))/864e5);renderTime()}
+  if(t.dataset.edit)editSheet(recs.find(r=>r.id===t.dataset.edit));
+  if(t.dataset.tab){$$('.tabbar button').forEach(b=>b.classList.toggle('on',b===t));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.tab));window.scrollTo(0,0)}
+  if(t.dataset.sh){prefs.show[t.dataset.sh]=prefs.show[t.dataset.sh]?0:1;storeP();render()}
+  if(t.dataset.v&&t.closest('#sWho')){prefs.who=t.dataset.v;storeP();renderSet();famUpdate()}
+  if(t.dataset.v&&t.closest('#sNight')){prefs.night=t.dataset.v;storeP();render()}
+  if(t.dataset.v&&t.closest('#sRemind')){if(t.dataset.v==='custom'){prefs.rCustom=1;if(!+prefs.remind)prefs.remind=150}else{prefs.rCustom=0;prefs.remind=+t.dataset.v}storeP();render()}
+  if(t.hasAttribute('data-go-remind')){$$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='set'));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-set'));$('#remindBox').scrollIntoView({block:'center'})}
+});
+$('#addBatch').onclick=()=>batchSheet(sod(dayOff));
+$('#mPrev').onclick=()=>{mOff--;renderCal()};
+$('#mNext').onclick=()=>{if(mOff<0){mOff++;renderCal()}};
+const rSet=()=>{const v=(+$('#rH').value)*60+(+$('#rM').value);prefs.remind=v;prefs.rCustom=1;storeP();render()};$('#rH').onchange=rSet;$('#rM').onchange=rSet;
+$('#sName').oninput=e=>{prefs.name=e.target.value.trim();storeP();renderHome()};$('#sName').onchange=()=>famUpdate();
+$('#sCsv').onclick=()=>{const o=$('#csvOut');o.value=csv();o.hidden=false;$('#sCopy').hidden=false};
+$('#sCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#csvOut').value);toast('복사했어요',null)}catch(e){$('#csvOut').select();toast('글자를 길게 눌러 복사해 주세요',null)}};
+setInterval(()=>{$$('[data-ago]').forEach(el=>{el.textContent=clock(now()-+el.dataset.ago)+(el.dataset.suf||'')});$$('[data-len]').forEach(el=>{const r=recs.find(x=>x.id===el.dataset.len);if(r)el.textContent=clock(len(r))});if(new Date().getSeconds()<1)render()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+
+/* ===== 서버 연결 (Supabase, 공개 키만 사용) ===== */
+const SB='https://xvruphhhscnvludabbpb.supabase.co',KEY='sb_publishable_9cDKSJCS7rfGtP2u5SDRXg_hVzfIGnz';
+let secret=load('fd_secret',null),lastSrv=load('fd_srv',0),syncing=false,kickT=null,syncState='';
+async function rpc(fn,args){
+  const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:`Bearer ${KEY}`},body:JSON.stringify(args)});
+  const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+  if(!r.ok){const m=(j&&(j.message||j.hint))||txt||r.status;const e=new Error(String(m));e.code=String(m);throw e}
+  return j;
+}
+const ERR={bad_code:'코드가 틀렸거나 30분이 지났어요. 다른 폰에서 새 코드를 만들어 주세요.',too_many_members:'한 가족에 폰은 6대까지예요.',limit_reached:'지금은 새 가족을 만들 수 없어요. 운영자에게 문의해 주세요.'};
+const msgOf=e=>{for(const k in ERR)if(String(e.message).includes(k))return ERR[k];return navigator.onLine?'서버와 연결하지 못했어요. 잠시 뒤 다시 해 주세요.':'인터넷 연결을 확인해 주세요.'};
+function badge(t){syncState=t;const b=$('#syncBadge');if(b)b.textContent=t}
+function kick(){clearTimeout(kickT);kickT=setTimeout(sync,800)}
+function lost(){secret=null;save('fd_secret',null);save('fd_srv',0);lastSrv=0;showOnb('이 폰이 가족에서 연결 해제됐거나 가족이 삭제됐어요. 다시 연결해 주세요.')}
+async function sync(){
+  if(!secret||syncing)return;
+  if(!navigator.onLine){badge('인터넷 연결되면 맞춰요');return}
+  syncing=true;badge('맞추는 중…');
+  try{
+    const dirty=recs.filter(r=>!r._p||r.upd>r._p);
+    for(let i=0;i<dirty.length;i+=200){
+      const part=dirty.slice(i,i+200);
+      await rpc('push_records',{p_secret:secret,p_rows:part.map(r=>{const{_p,...d}=r;return{id:r.id,data:d,upd:r.upd,del:!!r.del}})});
+      part.forEach(r=>r._p=r.upd);
+    }
+    const res=await rpc('pull_records',{p_secret:secret,p_since:Math.max(0,lastSrv-5000)});
+    let changed=false;
+    for(const row of res.rows){
+      const cur=recs.find(x=>x.id===row.id);
+      if(!cur){recs.push({...row.data,id:row.id,upd:row.upd,del:row.del,_p:row.upd});changed=true}
+      else if(row.upd>cur.upd){Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,row.data,{id:row.id,upd:row.upd,del:row.del,_p:row.upd});changed=true}
+      else if(row.upd===cur.upd)cur._p=row.upd;
+    }
+    lastSrv=res.now;save('fd_srv',lastSrv);save('fd_recs',recs);
+    const left=recs.filter(r=>!r._p||r.upd>r._p).length;
+    badge(left?`맞출 기록 ${left}개`:'맞춤 완료');
+    if(changed&&!$('#sheet').classList.contains('on'))render();
+  }catch(e){if(String(e.message).includes('not_member'))lost();else badge(navigator.onLine?'맞추기 실패 · 다시 시도해요':'인터넷 연결되면 맞춰요')}
+  finally{syncing=false}
+}
+async function famLoad(){
+  if(!secret)return;
+  try{const f=await rpc('family_info',{p_secret:secret});if(!f)return;
+    if(f.name&&f.name!==prefs.name&&document.activeElement!==$('#sName')){prefs.name=f.name;storeP();renderHome();renderSet()}
+    $('#famInfo').innerHTML=`연결된 폰 ${f.members.length}대<br>`+f.members.map(m=>`· ${esc(m.role)}${m.me?' (이 폰)':''}`).join('<br>');
+  }catch(e){if(String(e.message).includes('not_member'))lost();else $('#famInfo').textContent='인터넷 연결되면 보여요.'}
+}
+async function famUpdate(){if(!secret)return;try{await rpc('update_family',{p_secret:secret,p_name:prefs.name||'아기',p_birth:prefs.birth||null,p_role:prefs.who});famLoad()}catch(e){}}
+function showOnb(msg){$('#onb').classList.add('on');$('#oErr').textContent=msg||'';
+  const ios=/iPhone|iPad/.test(navigator.userAgent)&&!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);$('#iosTip').hidden=!ios}
+let oWho='엄마';
+$('#oWho').onclick=e=>{const t=e.target.closest('button');if(!t)return;oWho=t.dataset.v;$$('#oWho .pill').forEach(b=>b.classList.toggle('on',b===t))};
+async function onbDone(sec,name,birth){secret=sec;save('fd_secret',sec);prefs.who=oWho;prefs.name=name||prefs.name;prefs.birth=birth||null;storeP();
+  recs.forEach(r=>{delete r._p});lastSrv=0;save('fd_srv',0);$('#onb').classList.remove('on');render();await sync();famLoad()}
+$('#oNew').onclick=async()=>{const n=$('#oName').value.trim();if(!$('#oAgree').checked)return $('#oErr').textContent='서버 저장 동의에 체크해 주세요.';if(!n)return $('#oErr').textContent='아기 애칭을 적어 주세요.';
+  $('#oNew').disabled=true;try{const r=await rpc('create_family',{p_name:n,p_birth:$('#oBirth').value||null,p_role:oWho});await onbDone(r.secret,n,$('#oBirth').value)}catch(e){$('#oErr').textContent=msgOf(e)}finally{$('#oNew').disabled=false}};
+$('#oJoin').onclick=async()=>{const c=$('#oCode').value.trim();if(!$('#oAgree').checked)return $('#oErr').textContent='서버 저장 동의에 체크해 주세요.';if(c.replace('-','').length<8)return $('#oErr').textContent='코드 8자리를 넣어 주세요.';
+  $('#oJoin').disabled=true;try{const r=await rpc('join_family',{p_code:c,p_role:oWho});await onbDone(r.secret,r.name,r.birth)}catch(e){$('#oErr').textContent=msgOf(e)}finally{$('#oJoin').disabled=false}};
+$('#fInvite').onclick=async()=>{try{const r=await rpc('make_invite',{p_secret:secret});const b=$('#fCode');b.hidden=false;b.innerHTML=`${esc(r.code.slice(0,4))}-${esc(r.code.slice(4))}<small>다른 폰 첫 화면 "코드로 연결하기"에 넣어 주세요.<br>${hm(r.expires)}까지 한 번만 쓸 수 있어요.</small>`}catch(e){toast(msgOf(e),null)}};
+$('#fSync').onclick=()=>{sync();famLoad()};
+let leaveArm=0,delArm=0;
+$('#fLeave').onclick=async()=>{const b=$('#fLeave');if(Date.now()-leaveArm>4000){leaveArm=Date.now();b.textContent='한 번 더 누르면 해제';setTimeout(()=>b.textContent='이 폰 연결 해제',4000);return}
+  try{await sync();await rpc('leave_family',{p_secret:secret})}catch(e){}recs=[];save('fd_recs',recs);lost()};
+$('#fDelete').onclick=async()=>{const b=$('#fDelete');if(Date.now()-delArm>4000){delArm=Date.now();b.textContent='되돌릴 수 없어요 · 한 번 더';setTimeout(()=>b.textContent='가족 전체 삭제',4000);return}
+  try{await rpc('delete_family',{p_secret:secret});recs=[];save('fd_recs',recs);lost()}catch(e){toast(msgOf(e),null)}};
+window.addEventListener('online',kick);window.addEventListener('offline',()=>badge('인터넷 연결되면 맞춰요'));
+setInterval(()=>{if(!document.hidden)sync()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();famLoad()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+
+/* 지난 기록 몰아서 넣기 */
+const BT=[['breast','L','모유 왼쪽'],['breast','R','모유 오른쪽'],['bottle','formula','분유'],['bottle','pumped','유축 모유'],['pump','B','유축'],['sleep','','잠'],['diaper','pee','기저귀 소변'],['diaper','poo','기저귀 대변'],['diaper','both','기저귀 둘 다']];
+function batchSheet(day){
+  let ti=0,added=[];
+  const lastT=()=>{const p=n=>String(n).padStart(2,'0');const d=new Date();return `${p(d.getHours())}:${p(d.getMinutes())}`};
+  const dval=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+  open(`<h3>지난 기록 넣기</h3>
+  <p class="help" style="margin:0">날짜를 고르고 종류·시각을 넣은 뒤 추가를 누르세요.<br>시간(분)을 모르면 비워 두세요.</p>
+  <div class="fl"><label for="bD">날짜</label><div style="display:grid;grid-template-columns:auto 1fr auto;gap:6px"><button class="pill" id="bPrev">‹ 전날</button><input id="bD" type="date" value="${dval(day)}" max="${dval(now())}"><button class="pill" id="bNext">다음날 ›</button></div></div>
+  <div class="bt" id="bT">${BT.map((b,i)=>`<button class="pill ${i===0?'on':''}" data-bi="${i}">${b[2]}</button>`).join('')}</div>
+  <div class="two"><div class="fl"><label for="bS">시각</label><input id="bS" type="time" value="${lastT()}"></div><div class="fl" id="bXw"><label for="bX" id="bXl">몇 분 동안</label><input id="bX" type="number" inputmode="numeric" min="0" max="600" value="15"></div></div>
+  <div class="err" id="bErr"></div>
+  <button class="go" id="bAdd">추가하고 계속 넣기</button>
+  <div class="help" id="bCnt" style="margin:0"></div><div class="blist" id="bList"></div>
+  <button class="pill" data-close>다 넣었어요</button>`);
+  const paint=()=>{const b=BT[ti];$$('#bT .pill').forEach((x,i)=>x.classList.toggle('on',i===ti));
+    const w=$('#bXw'),l=$('#bXl'),x=$('#bX');
+    if(b[0]==='diaper'){w.style.visibility='hidden'}else{w.style.visibility='visible';
+      if(b[0]==='breast'){l.textContent='수유한 시간(분)';if(x.dataset.k!=='m1'){x.value=15;x.dataset.k='m1'}}
+      else if(b[0]==='sleep'){l.textContent='잔 시간(분)';if(x.dataset.k!=='m2'){x.value=60;x.dataset.k='m2'}}
+      else{l.textContent='양 (ml)';if(x.dataset.k!=='ml'){const pr=lastOf(r=>r.type===b[0]);x.value=pr?pr.ml:80;x.dataset.k='ml'}}}};
+  const list=()=>{const dv=$('#bD').value,a=fromLocal(dv+'T00:00'),b=a+864e5,same=live().filter(r=>r.start>=a&&r.start<b).sort((x,y)=>x.start-y.start);$('#bCnt').textContent=`${dname(a)} 기록 ${same.length}개 (이번에 넣은 ${added.filter(r=>r.start>=a&&r.start<b&&!r.del).length}개)`;$('#bList').innerHTML=same.map(r=>`<div><span>${hm(r.start)} · ${esc(KIND[r.type])} ${esc(desc(r))}</span>${r.late?'':' <small style="color:var(--sub)">(원래 기록)</small>'}${added.some(x=>x.id===r.id)?`<button data-bdel="${r.id}">지우기</button>`:''}</div>`).join('')||'<div><span>이 날 기록이 아직 없어요.</span></div>'};
+  paint();list();
+  const mv=d=>{const v=fromLocal($('#bD').value+'T00:00')+d*864e5;if(v>now())return;$('#bD').value=dval(v);$('#bS').value='00:00';list()};
+  $('#bD').onchange=()=>{$('#bS').value='00:00';list()};
+  $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.id==='bPrev')mv(-1);if(t.id==='bNext')mv(1);
+    if(t.dataset.bi){ti=+t.dataset.bi;paint()}
+    if(t.dataset.bdel){const r=recs.find(x=>x.id===t.dataset.bdel);if(r){r.del=true;r.upd=now();store()}added=added.filter(x=>x.id!==t.dataset.bdel);list();render()}
+    if(t.hasAttribute('data-close')){close();if(added.length)toast(`지난 기록 ${added.length}개를 넣었어요`,null)}
+    if(t.id==='bAdd'){const E=m=>{$('#bErr').textContent=m};E('');
+      const dv=$('#bD').value,tv=$('#bS').value;if(!dv||!tv)return E('날짜와 시각을 넣어 주세요.');
+      const st=fromLocal(dv+'T'+tv);if(st>now())return E('지금보다 나중 시각은 넣을 수 없어요.');
+      const b=BT[ti],xv=$('#bX').value.trim(),r={type:b[0],start:st,end:null,late:true,pms:0};
+      if(b[0]==='breast'){r.side=b[1];if(xv)r.end=st+(+xv)*MIN}
+      if(b[0]==='sleep'){if(xv)r.end=st+(+xv)*MIN}
+      if(b[0]==='bottle'){r.kind=b[1];if(!(+xv>0))return E('ml을 넣어 주세요.');r.ml=+xv}
+      if(b[0]==='pump'){r.side='B';if(!(+xv>0))return E('ml을 넣어 주세요.');r.ml=+xv}
+      if(b[0]==='diaper')r.diaper=b[1];
+      if(TIMED.includes(r.type)&&!r.end)r.noEnd=true;
+      r.id=uid();r.by=prefs.who;r.upd=now();recs.push(r);store();added.push(r);list();render();
+      const nx=new Date(st+(TIMED.includes(r.type)&&r.end?r.end-st:0)),p=n=>String(n).padStart(2,'0');$('#bS').value=`${p(nx.getHours())}:${p(nx.getMinutes())}`}
+  };
+}
+
+function confirmStart(type,side){
+  open(`<h3>${type==='sleep'?'수면 시작':SIDE[side]+' 수유 시작'}</h3><p class="help">바로가기 아이콘으로 열었어요.</p><button class="go" id="cGo">지금 시작</button><button class="pill" data-close>닫기</button>`);
+  $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='cGo'){close();type==='sleep'?add({type:'sleep',start:now(),end:null,pms:0},'잠들었어요 · 시간 재는 중'):startBreast(side)}if(t.hasAttribute('data-close'))close()};
+}
+function route(){
+  const h=location.hash.slice(1);if(!h)return;
+  const run=running();
+  if(h==='bottle'||h==='pump')amountSheet(h);
+  else if(h==='diaper')diaperSheet();
+  else if(h==='breast-left'||h==='breast-right'){if(!run.some(r=>r.type==='breast'))confirmStart('breast',h==='breast-left'?'L':'R')}
+  else if(h==='sleep'){const s=run.find(r=>r.type==='sleep');s?stopRun(s):confirmStart('sleep')}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
+window.addEventListener('hashchange',route);
+render();route();
+if(secret){sync();famLoad()}else showOnb();
+}
+</script>
+</body>
+</html>
