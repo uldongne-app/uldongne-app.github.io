@@ -228,7 +228,7 @@ textarea{padding:10px 12px;min-height:110px;font-size:13px}
     <div class="sr" id="remindBox"><span class="h">수유 알림</span><span class="help">마지막 수유를 시작한 때부터 정한 시간이 지나면 알려줘요.<br>간격은 아기 수유 텀에 맞게 직접 정해요.</span>
       <div class="seg" id="sRemind"><button class="pill" data-v="0">끄기</button><button class="pill" data-v="120">2시간</button><button class="pill" data-v="150">2시간 30분</button><button class="pill" data-v="180">3시간</button><button class="pill" data-v="custom">직접 정하기</button></div>
       <div class="two" id="rCustom" hidden><div class="fl"><label for="rH">시간</label><select id="rH"></select></div><div class="fl"><label for="rM">분</label><select id="rM"></select></div></div>
-      <div class="help" id="rNow"></div></div>
+      <div class="help" id="rNow"></div><div class="pushrow"><button class="pill" id="pushBtn">이 폰에서 알림 받기</button><span class="help" id="pushSt"></span></div></div>
     <div class="sr"><span class="h">빠른 기록 아이콘</span><span class="help">기록마다 홈 화면 아이콘을 따로 만들 수 있어요.<br>아이콘을 누르면 그 기록 창이 바로 열려요.<br>(실제 주소는 서버 작업 때 정해져요.)</span>
       <div class="seg"><a class="pill lk" href="#diaper">기저귀 바로가기</a><a class="pill lk" href="#bottle">젖병 바로가기</a><a class="pill lk" href="#breast-left">모유 왼쪽</a><a class="pill lk" href="#breast-right">모유 오른쪽</a><a class="pill lk" href="#sleep">수면</a></div></div>
     <div class="sr" id="famBox"><span class="h">가족 연결</span><div id="famInfo" class="help">불러오는 중…</div>
@@ -270,6 +270,7 @@ textarea{padding:10px 12px;min-height:110px;font-size:13px}
 .num .v{flex:1;text-align:center;font-weight:600;font-size:38px;font-variant-numeric:tabular-nums}
 .num .pill{min-width:64px;min-height:54px;font-weight:600;font-size:18px}
 .quick{display:flex;gap:6px;flex-wrap:wrap}.quick .pill{flex:1}
+.pushrow{margin-top:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .go{background:var(--acc);color:#3E3110;border-radius:18px;min-height:54px;font-weight:700;font-size:17px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fl{display:grid;gap:4px}.fl label{font-size:14px;color:var(--sub)}
@@ -563,13 +564,13 @@ document.addEventListener('click',e=>{
   if(t.dataset.sh){prefs.show[t.dataset.sh]=prefs.show[t.dataset.sh]?0:1;storeP();render()}
   if(t.dataset.v&&t.closest('#sWho')){prefs.who=t.dataset.v;storeP();renderSet();famUpdate()}
   if(t.dataset.v&&t.closest('#sNight')){prefs.night=t.dataset.v;storeP();render()}
-  if(t.dataset.v&&t.closest('#sRemind')){if(t.dataset.v==='custom'){prefs.rCustom=1;if(!+prefs.remind)prefs.remind=150}else{prefs.rCustom=0;prefs.remind=+t.dataset.v}storeP();render()}
+  if(t.dataset.v&&t.closest('#sRemind')){if(t.dataset.v==='custom'){prefs.rCustom=1;if(!+prefs.remind)prefs.remind=150}else{prefs.rCustom=0;prefs.remind=+t.dataset.v}storeP();render();pushSync()}
   if(t.hasAttribute('data-go-remind')){$$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='set'));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-set'));$('#remindBox').scrollIntoView({block:'center'})}
 });
 $('#addBatch').onclick=()=>batchSheet(sod(dayOff));
 $('#mPrev').onclick=()=>{mOff--;renderCal()};
 $('#mNext').onclick=()=>{if(mOff<0){mOff++;renderCal()}};
-const rSet=()=>{const v=(+$('#rH').value)*60+(+$('#rM').value);prefs.remind=v;prefs.rCustom=1;storeP();render()};$('#rH').onchange=rSet;$('#rM').onchange=rSet;
+const rSet=()=>{const v=(+$('#rH').value)*60+(+$('#rM').value);prefs.remind=v;prefs.rCustom=1;storeP();render();pushSync()};$('#rH').onchange=rSet;$('#rM').onchange=rSet;
 $('#sName').oninput=e=>{prefs.name=e.target.value.trim();storeP();renderHome()};$('#sName').onchange=()=>famUpdate();
 $('#sCsv').onclick=()=>{const o=$('#csvOut');o.value=csv();o.hidden=false;$('#sCopy').hidden=false};
 $('#sCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#csvOut').value);toast('복사했어요',null)}catch(e){$('#csvOut').select();toast('글자를 길게 눌러 복사해 주세요',null)}};
@@ -696,6 +697,33 @@ function confirmStart(type,side){
   open(`<h3>${type==='sleep'?'수면 시작':SIDE[side]+' 수유 시작'}</h3><p class="help">바로가기 아이콘으로 열었어요.</p><button class="go" id="cGo">지금 시작</button><button class="pill" data-close>닫기</button>`);
   $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='cGo'){close();type==='sleep'?add({type:'sleep',start:now(),end:null,pms:0},'잠들었어요 · 시간 재는 중'):startBreast(side)}if(t.hasAttribute('data-close'))close()};
 }
+/* 푸시 알림: 마지막 수유 시작 + 정한 간격이 지나면 서버가 이 폰에 알림을 보냄 */
+const b64u=x=>{const p='='.repeat((4-x.length%4)%4),r=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function pushSub(){if(!pushOK())return null;const r=await navigator.serviceWorker.ready;return r.pushManager.getSubscription()}
+async function pushUI(){
+  const b=$('#pushBtn'),st=$('#pushSt');if(!b)return;
+  if(!pushOK()){b.hidden=true;st.innerHTML=IOS_?'아이폰은 사파리에서 <b>홈 화면에 추가</b>한 앱으로 열어야 알림을 받을 수 있어요.':'이 브라우저는 알림을 지원하지 않아요.';return}
+  const sub=await pushSub().catch(()=>null);const on=!!(sub&&prefs.push);
+  b.hidden=false;b.textContent=on?'이 폰 알림 끄기':'이 폰에서 알림 받기';
+  st.innerHTML=Notification.permission==='denied'?'알림이 막혀 있어요.<br>폰 설정 → 애플리케이션 → 수유기록 → 알림을 켜 주세요.':
+    on?(+prefs.remind?`켜짐 · 마지막 수유 후 ${dur(prefs.remind*MIN)}이 지나면 카톡처럼 알려줘요.<br>무음·방해금지 모드면 소리가 안 날 수 있어요.`:'간격을 정하면 알림이 와요.'):'알림을 받으려면 위 버튼을 눌러 허용해 주세요.';
+}
+async function pushSync(){if(!prefs.push||!secret)return;try{const sub=await pushSub();if(sub)await rpc('set_push',{p_secret:secret,p_sub:sub.toJSON(),p_remind:+prefs.remind||0})}catch(e){}pushUI()}
+async function pushOn(){
+  if(!secret)return toast('먼저 가족을 만들거나 연결해 주세요.',null);
+  const perm=await Notification.requestPermission();if(perm!=='granted'){pushUI();return toast('알림이 허용되지 않았어요.',null)}
+  try{const r=await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+    if(!sub){const key=await rpc('vapid_public',{});if(!key)throw new Error('잠시 뒤 다시 해 주세요.');sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)})}
+    await rpc('set_push',{p_secret:secret,p_sub:sub.toJSON(),p_remind:+prefs.remind||0});
+    prefs.push=1;storeP();toast('이 폰에서 수유 알림을 받아요.',null);
+    r.showNotification('수유 알림이 켜졌어요',{body:'이렇게 알림이 와요.',icon:'icon-192.png',tag:'feed-test'});
+  }catch(e){toast(msgOf(e),null)}
+  pushUI();
+}
+async function pushOff(){try{const sub=await pushSub();if(sub){await rpc('clear_push',{p_secret:secret,p_endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}prefs.push=0;storeP();toast('이 폰 알림을 껐어요.',null);pushUI()}
+const IOS_=/iPhone|iPad|iPod/.test(navigator.userAgent);
+$('#pushBtn').onclick=async()=>{const sub=await pushSub().catch(()=>null);(sub&&prefs.push)?pushOff():pushOn()};
 function route(){
   const h=location.hash.slice(1);if(!h)return;
   const run=running();
@@ -719,7 +747,8 @@ window.addEventListener('popstate',()=>{
   toast('뒤로 버튼을 한 번 더 누르면 앱이 닫혀요',null);
 });
 render();route();
-if(secret){sync();famLoad()}else showOnb();
+if(secret){sync();famLoad();pushSync()}else showOnb();
+pushUI();
 }
 </script>
 </body>
