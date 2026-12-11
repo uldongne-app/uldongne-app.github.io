@@ -706,6 +706,18 @@ function route(){
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
 window.addEventListener('hashchange',route);
+/* 뒤로 버튼: 창 닫기 → 기록 탭으로 → 한 번 더 누르면 앱 닫힘 */
+let guarded=false;
+const guard=()=>{if(guarded)return;try{history.pushState({fdGuard:1},'');guarded=true}catch(e){}};
+document.addEventListener('click',guard,true);document.addEventListener('keydown',guard,true);
+window.addEventListener('popstate',()=>{
+  guarded=false;
+  if($('#onb').classList.contains('on'))return;
+  if($('#sheet').classList.contains('on')){close();return}
+  const cur=$('.tabbar button.on');
+  if(cur&&cur.dataset.tab!=='home'){$$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='home'));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-home'));window.scrollTo(0,0);return}
+  toast('뒤로 버튼을 한 번 더 누르면 앱이 닫혀요',null);
+});
 render();route();
 if(secret){sync();famLoad()}else showOnb();
 }
