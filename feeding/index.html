@@ -225,10 +225,10 @@ textarea{padding:10px 12px;min-height:110px;font-size:13px}
     <div class="sr"><span class="h">이 폰을 쓰는 사람</span><div class="seg" id="sWho"><button class="pill" data-v="엄마">엄마</button><button class="pill" data-v="아빠">아빠</button><button class="pill" data-v="가족">가족</button></div></div>
     <div class="sr"><span class="h">첫 화면에 보일 버튼</span><span class="help">쓰지 않는 기록은 꺼 두세요.</span><div class="seg" id="sShow"></div></div>
     <div class="sr"><span class="h">밤 화면</span><div class="seg" id="sNight"><button class="pill" data-v="auto">자동 (밤 9시~아침 7시)</button><button class="pill" data-v="on">켜기</button><button class="pill" data-v="off">끄기</button></div></div>
-    <div class="sr" id="remindBox"><span class="h">수유 알림</span><span class="help">마지막 수유를 시작한 때부터 정한 시간이 지나면 알려줘요.<br>간격은 아기 수유 텀에 맞게 직접 정해요.<br>(실제 알림은 서버 작업 때 켜져요.)</span>
+    <div class="sr" id="remindBox"><span class="h">수유 알림</span><span class="help">마지막 수유를 시작한 때부터 정한 시간이 지나면 알려줘요.<br>간격은 아기 수유 텀에 맞게 직접 정해요.</span>
       <div class="seg" id="sRemind"><button class="pill" data-v="0">끄기</button><button class="pill" data-v="120">2시간</button><button class="pill" data-v="150">2시간 30분</button><button class="pill" data-v="180">3시간</button><button class="pill" data-v="custom">직접 정하기</button></div>
       <div class="two" id="rCustom" hidden><div class="fl"><label for="rH">시간</label><select id="rH"></select></div><div class="fl"><label for="rM">분</label><select id="rM"></select></div></div>
-      <div class="help" id="rNow"></div></div>
+      <div class="help" id="rNow"></div><button class="pill" data-alarm style="margin-top:8px">⏰ 폰 알람 맞추기</button><span class="help">폰 시계의 진짜 알람·타이머를 맞춰요. 자는 중에도 울려요.</span></div>
     <div class="sr"><span class="h">빠른 기록 아이콘</span><span class="help">기록마다 홈 화면 아이콘을 따로 만들 수 있어요.<br>아이콘을 누르면 그 기록 창이 바로 열려요.<br>(실제 주소는 서버 작업 때 정해져요.)</span>
       <div class="seg"><a class="pill lk" href="#diaper">기저귀 바로가기</a><a class="pill lk" href="#bottle">젖병 바로가기</a><a class="pill lk" href="#breast-left">모유 왼쪽</a><a class="pill lk" href="#breast-right">모유 오른쪽</a><a class="pill lk" href="#sleep">수면</a></div></div>
     <div class="sr" id="famBox"><span class="h">가족 연결</span><div id="famInfo" class="help">불러오는 중…</div>
@@ -270,6 +270,9 @@ textarea{padding:10px 12px;min-height:110px;font-size:13px}
 .num .v{flex:1;text-align:center;font-weight:600;font-size:38px;font-variant-numeric:tabular-nums}
 .num .pill{min-width:64px;min-height:54px;font-weight:600;font-size:18px}
 .quick{display:flex;gap:6px;flex-wrap:wrap}.quick .pill{flex:1}
+.almt{font-size:30px;font-weight:700;text-align:center;margin:6px 0 12px}.almt small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:4px}
+.alh{margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:10px 14px}.alh summary{font-weight:600;cursor:pointer}
+.last span .alm{margin-left:6px}
 .go{background:var(--acc);color:#3E3110;border-radius:18px;min-height:54px;font-weight:700;font-size:17px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fl{display:grid;gap:4px}.fl label{font-size:14px;color:var(--sub)}
@@ -380,7 +383,7 @@ function renderHome(){
   const T=(t,suf='')=>`<b class="tk" data-ago="${t}" data-suf="${suf}">${clock(now()-t)}${suf}</b>`;
   const rows=[`<div><b>마지막 수유</b><span>${feed?T(feed.start,' 전')+' · '+esc(KIND[feed.type]+' '+desc(feed)):'기록 없음'}</span></div>`];
   const rm=+prefs.remind||0;
-  rows.push(`<div><b>수유 알림</b><span><button class="pill" data-go-remind style="min-height:36px">${rm?(feed?hm(feed.start+rm*MIN)+' · '+dur(rm*MIN)+' 간격':dur(rm*MIN)+' 간격'):'꺼짐 · 정하기'}</button></span></div>`);
+  rows.push(`<div><b>수유 알림</b><span><button class="pill" data-go-remind style="min-height:36px">${rm?(feed?hm(feed.start+rm*MIN)+' · '+dur(rm*MIN)+' 간격':dur(rm*MIN)+' 간격'):'꺼짐 · 정하기'}</button>${rm?'<button class="pill alm" data-alarm style="min-height:36px">⏰ 폰 알람</button>':''}</span></div>`);
   rows.push(`<div><b>마지막 기저귀</b><span>${dia?T(dia.start,' 전')+' · '+esc(desc(dia)):'기록 없음'}</span></div>`);
   rows.push(`<div><b>잠</b><span>${sl?(sl.end?'깨어 있은 지 '+T(sl.end):sl.noEnd?'기록만 있음':`자는 중 <b class="tk" data-len="${sl.id}">${clock(len(sl))}</b>`):'기록 없음'}</span></div>`);
   $('#lastBox').innerHTML=rows.join('');
@@ -564,6 +567,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.v&&t.closest('#sWho')){prefs.who=t.dataset.v;storeP();renderSet();famUpdate()}
   if(t.dataset.v&&t.closest('#sNight')){prefs.night=t.dataset.v;storeP();render()}
   if(t.dataset.v&&t.closest('#sRemind')){if(t.dataset.v==='custom'){prefs.rCustom=1;if(!+prefs.remind)prefs.remind=150}else{prefs.rCustom=0;prefs.remind=+t.dataset.v}storeP();render()}
+  if(t.hasAttribute('data-alarm')){alarmSheet();return}
   if(t.hasAttribute('data-go-remind')){$$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='set'));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-set'));$('#remindBox').scrollIntoView({block:'center'})}
 });
 $('#addBatch').onclick=()=>batchSheet(sod(dayOff));
@@ -696,10 +700,56 @@ function confirmStart(type,side){
   open(`<h3>${type==='sleep'?'수면 시작':SIDE[side]+' 수유 시작'}</h3><p class="help">바로가기 아이콘으로 열었어요.</p><button class="go" id="cGo">지금 시작</button><button class="pill" data-close>닫기</button>`);
   $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='cGo'){close();type==='sleep'?add({type:'sleep',start:now(),end:null,pms:0},'잠들었어요 · 시간 재는 중'):startBreast(side)}if(t.hasAttribute('data-close'))close()};
 }
+/* 폰 알람: 아이폰은 단축어로 타이머, 삼성(안드로이드)은 시계 앱 알람 화면을 시각이 채워진 채로 엶 */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),AND=/Android/.test(navigator.userAgent);
+const SC_NAME='수유타이머';
+function alarmTarget(){
+  const rm=+prefs.remind||0;const feed=lastOf(r=>r.type==='breast'||r.type==='bottle');
+  let t=feed?feed.start+rm*MIN:0,from='last';
+  if(!t||t<=now()+MIN){t=now()+rm*MIN;from='now'}
+  return {t:Math.round(t/MIN)*MIN,from,feed,rm};
+}
+function alarmSheet(fail){
+  const rm=+prefs.remind||0;
+  if(!rm){toast('먼저 설정에서 수유 알림 간격을 정해 주세요.',null);$$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='set'));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-set'));$('#remindBox').scrollIntoView({block:'center'});return}
+  const a=alarmTarget(),left=Math.max(1,Math.round((a.t-now())/MIN));
+  const why=a.from==='last'?`마지막 수유 ${hm(a.feed.start)} 시작 + ${dur(rm*MIN)}`:(a.feed?`정한 시각이 이미 지나서, 지금부터 ${dur(rm*MIN)} 뒤`:`수유 기록이 없어서, 지금부터 ${dur(rm*MIN)} 뒤`);
+  let body;
+  if(IOS){
+    body=`<button class="go" id="alGo">아이폰 타이머 ${esc(dur(left*MIN))} 맞추기</button>
+<p class="help">누르면 단축어 앱이 잠깐 열리고 타이머가 바로 시작돼요.<br>타이머가 끝나면 아이폰 알람 소리로 울려요.</p>
+<details class="alh"><summary>처음 한 번: 단축어 만들기</summary><div class="help">
+1. 아이폰 <b>단축어</b> 앱을 열고 오른쪽 위 <b>＋</b>를 눌러요.<br>
+2. 맨 위 이름을 <b>${SC_NAME}</b>로 바꿔요. (띄어쓰기 없이)<br>
+3. <b>동작 추가</b>에서 <b>타이머 시작</b>을 찾아 눌러요.<br>
+4. 시간 숫자 칸을 누르고, 키보드 위에서 <b>단축어 입력</b>을 골라요.<br>
+5. 단위를 <b>분</b>으로 바꿔요.<br>
+6. 위쪽 <b>ⓘ</b>(또는 설정)에서 입력을 <b>텍스트</b>로 받게 켜 두고 <b>완료</b>를 눌러요.<br>
+7. 이 화면으로 돌아와 위 버튼을 눌러요. 처음엔 허용을 물으면 <b>허용</b>을 눌러요.</div></details>`;
+  }else if(AND){
+    body=`<button class="go" id="alGo">시계 앱에서 ${esc(hm(a.t))} 알람 열기</button>
+<p class="help">시계 앱 알람 화면이 ${esc(hm(a.t))}로 채워져서 열려요.<br><b>저장</b>만 누르면 돼요.</p>`;
+  }else body='';
+  open(`<h3>폰 알람 맞추기</h3>
+<div class="almt">${esc(hm(a.t))}<small>${esc(why)}</small></div>
+${fail?`<p class="help" style="color:#C0573E">시계 앱이 바로 열리지 않았어요.<br>시계 앱을 직접 열고 ${esc(hm(a.t))}로 알람을 맞춰 주세요.</p>`:''}
+${body}
+<p class="help">안 되면 시계 앱에서 ${esc(hm(a.t))}로 직접 맞춰 주세요.<br>폰 알람은 앱이 꺼져 있어도, 무음 모드여도 울려요.</p>
+<button class="pill" data-close>닫기</button>`);
+  $('#panel').onclick=e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.hasAttribute('data-close'))close();
+    if(t.id==='alGo'){
+      if(IOS){location.href=`shortcuts://run-shortcut?name=${encodeURIComponent(SC_NAME)}&input=text&text=${left}`}
+      else{const d=new Date(a.t),fb=location.origin+location.pathname+'#alarmfail';
+        location.href=`intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${d.getHours()};i.android.intent.extra.alarm.MINUTES=${d.getMinutes()};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent('수유')};B.android.intent.extra.alarm.SKIP_UI=false;S.browser_fallback_url=${encodeURIComponent(fb)};end`}
+    }};
+}
 function route(){
   const h=location.hash.slice(1);if(!h)return;
   const run=running();
-  if(h==='bottle'||h==='pump')amountSheet(h);
+  if(h==='alarmfail')alarmSheet(true);
+  else if(h==='alarm')alarmSheet();
+  else if(h==='bottle'||h==='pump')amountSheet(h);
   else if(h==='diaper')diaperSheet();
   else if(h==='breast-left'||h==='breast-right'){if(!run.some(r=>r.type==='breast'))confirmStart('breast',h==='breast-left'?'L':'R')}
   else if(h==='sleep'){const s=run.find(r=>r.type==='sleep');s?stopRun(s):confirmStart('sleep')}

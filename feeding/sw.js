@@ -1,5 +1,5 @@
 // 울동네 수유기록 — 앱 화면을 폰에 저장해서 인터넷이 없어도 열리게 함 (기록 자체는 서버 호출이라 저장 안 함)
-const V='feeding-v4';
+const V='feeding-v5';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});
